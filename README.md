@@ -22,9 +22,7 @@ The first client target is a **native Android app built with Flutter (Dart) and 
 
 ## Current status
 
-This repository is at the project foundation stage. The initial implementation plan and product requirements are being documented before generating the native Android project and implementing authentication.
-
-No production-ready app or backend is present yet.
+This repository is at the project foundation stage. Product requirements, roadmap, and Hermes execution instructions are documented. The native Android project and working authentication have not yet been implemented.
 
 ## Development principles
 
@@ -35,7 +33,8 @@ No production-ready app or backend is present yet.
 5. Use auditable transactions for accounting and inventory; avoid silently editing posted records.
 6. Test calculations, permissions, migrations, and imports before release.
 
-## Product documentation
+## Project documentation
 
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
 - [Implementation roadmap](docs/ROADMAP.md)
+- [Hermes execution guide](docs/HERMES_EXECUTION_GUIDE.md) — Hermes must read and follow this before working.
