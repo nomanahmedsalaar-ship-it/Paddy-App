@@ -1,4 +1,4 @@
-"HTTP application entry point and authenticated identity endpoints."
+"""HTTP application entry point and authenticated identity endpoints."""
 from __future__ import annotations
 
 from typing import Annotated, Literal
@@ -18,10 +18,16 @@ from paddy_app.database import (
     revoke_session,
 )
 
-app = FastAPI(title="Paddy App API", version=__version__, description="Backend foundation for Paddy App — Digital Munshi.")
+app = FastAPI(
+    title="Paddy App API",
+    version=__version__,
+    description="Backend foundation for Paddy App — Digital Munshi.",
+)
+
 
 class GoogleSignInRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=8192)
+
 
 class WorkspaceCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
@@ -42,6 +48,7 @@ class SessionResponse(BaseModel):
     expires_at: str
     user_id: str
 
+
 def _bearer_token(authorization: str | None) -> str:
     if not authorization:
         raise HTTPException(status_code=401, detail="Authentication required")
@@ -50,7 +57,10 @@ def _bearer_token(authorization: str | None) -> str:
         raise HTTPException(status_code=401, detail="Invalid session")
     return token.strip()
 
-def current_user_id(authorization: Annotated[str | None, Header()] = None) -> UUID:
+
+def current_user_id(
+    authorization: Annotated[str | None, Header()] = None,
+) -> UUID:
     token = _bearer_token(authorization)
     try:
         user_id = get_session_user(token)
@@ -60,57 +70,100 @@ def current_user_id(authorization: Annotated[str | None, Header()] = None) -> UU
         raise HTTPException(status_code=401, detail="Invalid or expired session")
     return user_id
 
+
 @app.get("/healthz", tags=["operations"])
 def health() -> dict[str, str]:
+    """Process liveness only; does not imply database readiness."""
     return {"status": "ok", "service": "paddy-app-api", "version": __version__}
+
 
 @app.get("/readyz", tags=["operations"])
 def readiness() -> dict[str, str]:
+    """Report ready only when the configured PostgreSQL database responds."""
     try:
         check_database()
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+        raise HTTPException(
+            status_code=503, detail="Database is not ready"
+        ) from exc
     return {"status": "ready", "database": "connected"}
 
-@app.post("/auth/google", response_model=SessionResponse, tags=["authentication"])
+
+@app.post(
+    "/auth/google",
+    response_model=SessionResponse,
+    tags=["authentication"],
+)
 def google_sign_in(
-    payload: GoogleSignInRequest, request: Request, response: Response
+    payload: GoogleSignInRequest,
+    request: Request,
+    response: Response,
 ) -> SessionResponse:
+    """Exchange a verified Google ID token for a revocable app session."""
     try:
         identity = auth.verify_google_id_token(payload.id_token)
-        token, user_id, expires_at = create_google_session(identity.subject, identity.email, request.headers.get("user-agent"))
+        token, user_id, expires_at = create_google_session(
+            identity.subject,
+            identity.email,
+            request.headers.get("user-agent"),
+        )
     except auth.InvalidGoogleToken as exc:
-        raise HTTPException(status_code=401, detail="Invalid Google identity token") from exc
+        raise HTTPException(
+            status_code=401, detail="Invalid Google identity token"
+        ) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail="Authentication is unavailable") from exc
+        raise HTTPException(
+            status_code=503, detail="Authentication is unavailable"
+        ) from exc
+
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    return SessionResponse(access_token=token, expires_at=expires_at.isoformat(), user_id=str(user_id))
+    return SessionResponse(
+        access_token=token,
+        expires_at=expires_at.isoformat(),
+        user_id=str(user_id),
+    )
+
 
 @app.get("/auth/me", tags=["authentication"])
-def session_identity(user_id: Annotated[UUID, Depends(current_user_id)]) -> dict[str, str]:
+def session_identity(
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict[str, str]:
     return {"user_id": str(user_id), "status": "authenticated"}
 
+
 @app.post("/auth/logout", status_code=204, tags=["authentication"])
-def logout(user_id: Annotated[UUID, Depends(current_user_id)], authorization: Annotated[str | None, Header()] = None) -> None:
+def logout(
+    user_id: Annotated[UUID, Depends(current_user_id)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
     revoke_session(_bearer_token(authorization), user_id)
+
 
 @app.post("/workspaces", status_code=201, tags=["workspaces"])
 def create_workspace(
     payload: WorkspaceCreateRequest,
     user_id: Annotated[UUID, Depends(current_user_id)],
 ) -> dict[str, str]:
-    return create_workspace_for_user(user_id, payload.name, payload.workspace_type)
+    return create_workspace_for_user(
+        user_id, payload.name, payload.workspace_type
+    )
 
 
 @app.get("/workspaces", tags=["workspaces"])
-def workspaces(user_id: Annotated[UUID, Depends(current_user_id)]) -> dict[str, list[dict[str, str]]]:
+def workspaces(
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict[str, list[dict[str, str]]]:
     return {"workspaces": list_user_workspaces(user_id)}
 
+
 @app.get("/workspaces/{workspace_id}", tags=["workspaces"])
-def select_workspace(workspace_id: UUID, user_id: Annotated[UUID, Depends(current_user_id)]) -> dict[str, str]:
+def select_workspace(
+    workspace_id: UUID,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict[str, str]:
     workspace = get_workspace_for_user(user_id, workspace_id)
     if workspace is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
