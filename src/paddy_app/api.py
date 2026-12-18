@@ -1,11 +1,22 @@
 "HTTP application entry point and authenticated identity endpoints."
 from __future__ import annotations
+
 from typing import Annotated, Literal
 from uuid import UUID
+
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
+
 from paddy_app import __version__, auth
-from paddy_app.database import check_database, create_google_session, create_workspace_for_user, get_session_user, get_workspace_for_user, list_user_workspaces, revoke_session
+from paddy_app.database import (
+    check_database,
+    create_google_session,
+    create_workspace_for_user,
+    get_session_user,
+    get_workspace_for_user,
+    list_user_workspaces,
+    revoke_session,
+)
 
 app = FastAPI(title="Paddy App API", version=__version__, description="Backend foundation for Paddy App — Digital Munshi.")
 
