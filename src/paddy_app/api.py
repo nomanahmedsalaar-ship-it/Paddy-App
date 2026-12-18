@@ -1,7 +1,7 @@
 """HTTP application entry point and authenticated identity endpoints."""
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -104,7 +104,7 @@ def quote_purchase(
     use the same configured unit. This prevents silent maund/kg/bag conversion.
     """
     calculated_lines = []
-    subtotal = Decimal("0")
+    subtotal = Decimal(0)
     for line in payload.lines:
         if line.unit_id != line.rate_unit_id:
             raise HTTPException(
