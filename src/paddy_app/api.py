@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from paddy_app import __version__, auth
@@ -73,7 +73,9 @@ def readiness() -> dict[str, str]:
     return {"status": "ready", "database": "connected"}
 
 @app.post("/auth/google", response_model=SessionResponse, tags=["authentication"])
-def google_sign_in(payload: GoogleSignInRequest, request: Request) -> SessionResponse:
+def google_sign_in(
+    payload: GoogleSignInRequest, request: Request, response: Response
+) -> SessionResponse:
     try:
         identity = auth.verify_google_id_token(payload.id_token)
         token, user_id, expires_at = create_google_session(identity.subject, identity.email, request.headers.get("user-agent"))
@@ -83,6 +85,8 @@ def google_sign_in(payload: GoogleSignInRequest, request: Request) -> SessionRes
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail="Authentication is unavailable") from exc
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return SessionResponse(access_token=token, expires_at=expires_at.isoformat(), user_id=str(user_id))
 
 @app.get("/auth/me", tags=["authentication"])
