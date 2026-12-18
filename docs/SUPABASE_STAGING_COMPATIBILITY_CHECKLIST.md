@@ -1,6 +1,6 @@
 # Supabase Staging Compatibility Checklist
 
-Status: a disposable Supabase project has been created by the project owner. No repository migration has been run against it.
+Status: a disposable Supabase project has been created by the project owner. No repository migration has been run against it. Project ref: `rhbzeyflnkgvqpmuvhjt`; region: `eu-west-1` (Ireland).
 
 This checklist is for a disposable Supabase staging project. It does not authorize running migrations against production data.
 
@@ -30,12 +30,11 @@ The existing test covers workspace RLS, journal balancing, payment allocation li
 
 1. Create a disposable Supabase project in the intended region and record its PostgreSQL version and connection modes.
 2. Use the direct/session administrative connection for migration execution. Keep credentials in the secret store; never commit them or paste them into source files.
-3. Do not apply migrations yet. First reconcile the missing 0004/0005 migration files with the test and architecture docs, then review the exact migration set.
-4. After the migration set is complete and locally green, confirm the target is empty or disposable and apply the verified migrations in order, once.
-5. Run the repository's PostgreSQL integration test with `DATABASE_URL` pointing only to that disposable project:
+3. Confirm the target is empty or disposable. Apply migrations 0001 through 0005 in order, once.
+4. Run the repository's PostgreSQL integration test with `DATABASE_URL` pointing only to that disposable project:
    `python -m pytest -q tests/test_database_migration.py`
-6. Capture the test exit code and full failing test output. A skipped test is not a pass.
-7. Inspect RLS state for every workspace-scoped table: RLS enabled, FORCE RLS enabled, and expected policies present.
+5. Capture the test exit code and full failing test output. A skipped test is not a pass.
+6. Inspect RLS state for every workspace-scoped table: RLS enabled, FORCE RLS enabled, and expected policies present.
 8. Inspect the actual FastAPI runtime role: it must not own protected tables and must not have `BYPASSRLS`. Verify required grants without granting broad administrative privileges.
 9. Test transaction-local user/workspace context with the exact connection/pooler mode planned for FastAPI. Reuse connections across two different users/workspaces and prove no context or data visibility crosses requests.
 10. Test negative cases: missing context, inactive membership, wrong workspace, guessed UUIDs, revoked device, and cross-workspace child/parent references.
