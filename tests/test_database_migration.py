@@ -31,12 +31,16 @@ def test_initial_migration_and_workspace_isolation() -> None:
     audit_sync_migration = (
         MIGRATION.parent / "0004_audit_and_sync.sql"
     ).read_text(encoding="utf-8")
+    sync_integrity_migration = (
+        MIGRATION.parent / "0005_sync_integrity.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
         conn.execute(trader_migration, prepare=False)
         conn.execute(stock_migration, prepare=False)
         conn.execute(audit_sync_migration, prepare=False)
+        conn.execute(sync_integrity_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -330,6 +334,59 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """,
                 sync_values,
             )
+
+        # Processed sync operations cannot be silently rewritten.
+        conn.execute(
+            """
+            UPDATE sync_operations
+            SET status = 'accepted', processed_at = now()
+            WHERE workspace_id = %s AND device_id = %s
+              AND client_operation_id = %s
+            """,
+            (workspace_a, device_id, operation_id),
+        )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                """
+                UPDATE sync_operations SET payload = '{"amount":999}'
+                WHERE workspace_id = %s AND device_id = %s
+                  AND client_operation_id = %s
+                """,
+                (workspace_a, device_id, operation_id),
+            )
+
+        # Revoking a device removes its access to previously queued sync rows.
+        conn.execute(
+            "UPDATE devices SET revoked_at = now() WHERE id = %s",
+            (device_id,),
+        )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(user_a),),
+            )
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_a),),
+            )
+            assert conn.execute(
+                "SELECT id FROM sync_operations WHERE device_id = %s",
+                (device_id,),
+            ).fetchall() == []
+            with (
+                pytest.raises(psycopg.errors.InsufficientPrivilege),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    """
+                    INSERT INTO sync_operations
+                        (workspace_id, user_id, device_id, client_operation_id,
+                         operation_type, entity_type)
+                    VALUES (%s, %s, %s, %s, 'create', 'trade_document')
+                    """,
+                    (workspace_a, user_a, device_id, uuid4()),
+                )
 
         # Audit events are append-only; corrections require new events.
         audit_id = uuid4()
