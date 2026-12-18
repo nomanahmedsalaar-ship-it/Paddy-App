@@ -396,3 +396,17 @@ Migration `0004_audit_and_sync.sql` implements the first database layer for offl
 - Audit events allow member-scoped reads and authenticated inserts only. A database trigger rejects update/delete so corrections are represented by new events.
 
 The migration does not yet implement the sync HTTP API, conflict-resolution workflow, device enrollment/revocation endpoints, or the service layer that validates Google identity and workspace permissions. Those must be completed and tested before production use. The client must not be trusted to choose its own authenticated user or workspace context.
+
+
+## 18. Sync integrity hardening (migration 0005)
+
+Migration `0005_sync_integrity.sql` adds database-enforced safeguards around offline devices and operation history:
+
+- Device ownership and identity cannot be changed after registration.
+- Once revoked, a device cannot be reactivated by updating its row.
+- Revoked devices cannot read or submit sync operations under the workspace RLS policy.
+- A sync operation's client identity, entity, and submitted payload are immutable.
+- Pending operations may transition only to a terminal accepted, rejected, or conflict state.
+- Processed operations cannot be edited or deleted.
+
+These are database safeguards, not a complete sync service. The backend still needs to authenticate each request, verify active device/session state, return the original result for idempotent retries, validate operation payloads and role permissions, and record audit events in the same transaction as each accepted financial change.
