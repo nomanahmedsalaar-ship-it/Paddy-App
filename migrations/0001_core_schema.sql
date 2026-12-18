@@ -231,6 +231,21 @@ AS $$
     SELECT NULLIF(current_setting('app.current_user_id', TRUE), '')::UUID
 $$;
 
+-- Identity rows are private to the authenticated app user.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE users FORCE ROW LEVEL SECURITY;
+CREATE POLICY users_self_access ON users
+    FOR ALL
+    USING (id = app_private.current_user_id())
+    WITH CHECK (id = app_private.current_user_id());
+
+ALTER TABLE auth_identities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE auth_identities FORCE ROW LEVEL SECURITY;
+CREATE POLICY auth_identities_self_access ON auth_identities
+    FOR ALL
+    USING (user_id = app_private.current_user_id())
+    WITH CHECK (user_id = app_private.current_user_id());
+
 -- Membership rows are visible to their own user and to the active workspace
 -- context. Writes are limited to the backend-selected workspace.
 ALTER TABLE workspace_members ENABLE ROW LEVEL SECURITY;
