@@ -91,7 +91,14 @@ def create_google_session(
 def get_session_user(raw_token: str) -> uuid.UUID | None:
     """Resolve a non-expired, non-revoked opaque session token."""
     digest = hashlib.sha256(raw_token.encode("ascii")).digest()
-    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+    with (
+        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        connection.transaction(),
+    ):
+        connection.execute(
+            "SELECT set_config('app.current_session_token_hash', %s, true)",
+            (digest.hex(),),
+        )
         row = connection.execute(
             """
             SELECT user_id FROM app_sessions
