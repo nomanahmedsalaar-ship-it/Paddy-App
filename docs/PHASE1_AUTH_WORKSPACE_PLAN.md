@@ -15,7 +15,7 @@ Turn the existing Google ID-token verifier into a real, secure application sign-
 
 The first backend slice is implemented on this branch:
 
-- `POST /auth/google`: validates a Google ID token and returns a 30-day opaque Paddy App bearer session.
+- `POST /auth/google`: validates a Google ID token and returns a 7-day opaque Paddy App bearer session.
 - `GET /auth/me`: validates the application session.
 - `POST /auth/logout`: revokes the current session.
 - `POST /workspaces`: creates a trader, farmer, or mixed workspace and owner membership atomically.
