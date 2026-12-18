@@ -32,11 +32,11 @@ def _set_user_context(connection: psycopg.Connection, user_id: uuid.UUID) -> Non
 def create_google_session(
     subject: str, email: str, user_agent: str | None = None
 ) -> tuple[str, uuid.UUID, datetime]:
-    """Resolve immutable Google subject and issue a 30-day opaque app session."""
+    """Resolve immutable Google subject and issue a 7-day opaque app session."""
     user_id = uuid.uuid5(uuid.NAMESPACE_URL, f"paddy-app:google-identity:{subject}")
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("ascii")).digest()
-    expires_at = datetime.now(UTC) + timedelta(days=30)
+    expires_at = datetime.now(UTC) + timedelta(days=7)
 
     with (
         psycopg.connect(_database_url(), row_factory=dict_row) as connection,
