@@ -25,10 +25,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
     trader_migration = (
         MIGRATION.parent / "0002_trader_ledger.sql"
     ).read_text(encoding="utf-8")
+    stock_migration = (
+        MIGRATION.parent / "0003_stock_movements.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
         conn.execute(trader_migration, prepare=False)
+        conn.execute(stock_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -215,6 +219,69 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 VALUES (%s, %s, %s, 110)
                 """,
                 (workspace_a, payment_id, document_id),
+            )
+
+        # Stock on hand is derived from immutable, confirmed-document movements.
+        unit_id, godown_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO unit_definitions
+                (id, workspace_id, code, display_name, dimension, base_unit_code)
+            VALUES (%s, %s, 'KG', 'Kilogram', 'mass', 'KG')
+            """,
+            (unit_id, workspace_a),
+        )
+        conn.execute(
+            """
+            INSERT INTO godowns (id, workspace_id, name)
+            VALUES (%s, %s, 'Main godown')
+            """,
+            (godown_id, workspace_a),
+        )
+        purchase_id, purchase_line_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 godown_id, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'purchase', 'PUR-1', %s, %s, 500, 0, 500,
+                    'confirmed', %s, now(), %s)
+            """,
+            (purchase_id, workspace_a, party_a, godown_id, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO trade_document_lines
+                (id, workspace_id, document_id, line_number, item_description,
+                 quantity, unit_id, rate, rate_unit_id, line_amount)
+            VALUES (%s, %s, %s, 1, 'Paddy', 50, %s, 10, %s, 500)
+            """,
+            (purchase_line_id, workspace_a, purchase_id, unit_id, unit_id),
+        )
+        stock_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO stock_movements
+                (id, workspace_id, godown_id, movement_type, item_description,
+                 quantity, unit_id, trade_document_line_id, client_mutation_id)
+            VALUES (%s, %s, %s, 'purchase_receipt', 'Paddy', 50, %s, %s, %s)
+            """,
+            (stock_id, workspace_a, godown_id, unit_id, purchase_line_id, uuid4()),
+        )
+        on_hand = conn.execute(
+            """
+            SELECT quantity_on_hand FROM stock_on_hand
+            WHERE workspace_id = %s AND godown_id = %s
+              AND item_description = 'Paddy' AND unit_id = %s
+            """,
+            (workspace_a, godown_id, unit_id),
+        ).fetchone()
+        assert on_hand == (50,)
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE stock_movements SET quantity = 40 WHERE id = %s",
+                (stock_id,),
             )
 
         # Composite foreign keys must reject a cross-workspace relationship.
