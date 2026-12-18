@@ -1,6 +1,7 @@
 """Tests for the API liveness and database readiness contract."""
 
 from fastapi.testclient import TestClient
+
 from paddy_app import api
 
 
