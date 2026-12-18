@@ -11,6 +11,21 @@ Turn the existing Google ID-token verifier into a real, secure application sign-
 - `src/paddy_app/api.py` currently exposes only process liveness and database readiness.
 - There is no application session endpoint, session persistence/revocation, workspace selection API, or authenticated request context.
 
+## Implementation status (2026-12-18)
+
+The first backend slice is implemented on this branch:
+
+- `POST /auth/google`: validates a Google ID token and returns a 30-day opaque Paddy App bearer session.
+- `GET /auth/me`: validates the application session.
+- `POST /auth/logout`: revokes the current session.
+- `POST /workspaces`: creates a trader, farmer, or mixed workspace and owner membership atomically.
+- `GET /workspaces`: lists active memberships for the signed-in user.
+- `GET /workspaces/{workspace_id}`: returns details only after active membership authorization.
+- Migration `0006_app_sessions.sql`: stores SHA-256 token digests, expiry, revocation, and limited user-agent metadata; session writes are RLS-scoped.
+- API tests and PostgreSQL migration/RLS integration coverage have been added.
+
+A successful CI run has completed on an earlier commit in this PR. Later security refinements are being rechecked by CI; do not treat this slice as release-ready until the latest head is green.
+
 ## Work sequence
 
 ### A. Persistent application sessions
