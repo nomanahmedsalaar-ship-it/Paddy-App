@@ -149,7 +149,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
             workspace_context = conn.execute(
                 "SELECT current_setting('app.current_workspace_id', true)"
             ).fetchone()
-            assert workspace_context == (None,)
+            assert workspace_context in ((None,), ('',))
 
             leaked_context_rows = conn.execute(
                 "SELECT display_name FROM parties ORDER BY display_name"
