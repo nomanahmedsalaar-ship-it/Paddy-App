@@ -4,7 +4,6 @@ from fastapi.testclient import TestClient
 
 from paddy_app import api
 
-
 client = TestClient(api.app)
 
 
