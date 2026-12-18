@@ -1,5 +1,7 @@
 """Integration tests for the initial PostgreSQL schema and workspace isolation."""
 
+# ruff: noqa: I001
+
 import os
 from pathlib import Path
 from uuid import uuid4
