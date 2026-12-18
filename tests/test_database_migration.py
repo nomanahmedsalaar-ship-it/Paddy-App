@@ -2,6 +2,7 @@
 
 # ruff: noqa: I001
 
+import hashlib
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -34,6 +35,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     sync_integrity_migration = (
         MIGRATION.parent / "0005_sync_integrity.sql"
     ).read_text(encoding="utf-8")
+    sessions_migration = (
+        MIGRATION.parent / "0006_app_sessions.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -41,6 +45,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(stock_migration, prepare=False)
         conn.execute(audit_sync_migration, prepare=False)
         conn.execute(sync_integrity_migration, prepare=False)
+        conn.execute(sessions_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -103,6 +108,32 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT id FROM users ORDER BY id"
             ).fetchall()
             assert visible_users == [(user_a,)]
+
+            # Session rows can be inserted/revoked only in the authenticated
+            # user context; lookup exposes only the non-replayable token digest.
+            session_digest = hashlib.sha256(b"test-session-token").digest()
+            conn.execute(
+                """
+                INSERT INTO app_sessions (user_id, token_hash, expires_at)
+                VALUES (%s, %s, now() + interval '1 day')
+                """,
+                (user_a, session_digest),
+            )
+            assert conn.execute(
+                "SELECT user_id FROM app_sessions WHERE token_hash = %s",
+                (session_digest,),
+            ).fetchall() == [(user_a,)]
+            with (
+                pytest.raises(psycopg.errors.InsufficientPrivilege),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    """
+                    INSERT INTO app_sessions (user_id, token_hash, expires_at)
+                    VALUES (%s, %s, now() + interval '1 day')
+                    """,
+                    (user_b, hashlib.sha256(b"other-session").digest()),
+                )
 
             visible = conn.execute(
                 "SELECT display_name FROM parties ORDER BY display_name"
