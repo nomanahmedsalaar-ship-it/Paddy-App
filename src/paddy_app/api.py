@@ -11,12 +11,14 @@ from pydantic import BaseModel, Field, field_validator
 from paddy_app import __version__, auth
 from paddy_app.database import (
     check_database,
+    create_party,
     create_google_session,
     create_workspace_for_user,
     get_session_user,
     get_workspace_for_user,
     list_user_workspaces,
     revoke_session,
+    search_parties,
 )
 
 app = FastAPI(
@@ -234,3 +236,45 @@ def select_workspace(
     if workspace is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
     return workspace
+
+
+class PartyCreateRequest(BaseModel):
+    party_type: Literal["farmer", "supplier", "buyer", "agent", "customer", "other"]
+    display_name: str = Field(min_length=1, max_length=200)
+    phone: str | None = Field(default=None, max_length=40)
+    address_text: str | None = Field(default=None, max_length=500)
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_party_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Party name cannot be blank")
+        return cleaned
+
+
+@app.post("/workspaces/{workspace_id}/parties", status_code=201, tags=["parties"])
+def add_party(
+    workspace_id: UUID,
+    payload: PartyCreateRequest,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict:
+    return create_party(
+        user_id,
+        workspace_id,
+        payload.party_type,
+        payload.display_name,
+        payload.phone,
+        payload.address_text,
+        payload.notes,
+    )
+
+
+@app.get("/workspaces/{workspace_id}/parties", tags=["parties"])
+def parties(
+    workspace_id: UUID,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+    query: str = "",
+) -> dict[str, list[dict]]:
+    return {"parties": search_parties(user_id, workspace_id, query.strip()[:100])}
