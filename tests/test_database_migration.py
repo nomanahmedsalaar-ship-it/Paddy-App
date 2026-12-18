@@ -83,6 +83,11 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT set_config('app.current_workspace_id', %s, true)",
                 (str(workspace_a),),
             )
+            visible_users = conn.execute(
+                "SELECT id FROM users ORDER BY id"
+            ).fetchall()
+            assert visible_users == [(user_a,)]
+
             visible = conn.execute(
                 "SELECT display_name FROM parties ORDER BY display_name"
             ).fetchall()
