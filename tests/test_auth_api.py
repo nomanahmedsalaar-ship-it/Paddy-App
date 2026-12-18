@@ -34,6 +34,8 @@ def test_google_sign_in_exchanges_verified_identity_for_session(monkeypatch) -> 
     assert response.json()["access_token"] == "opaque-session-token"
     assert response.json()["token_type"] == "bearer"
     assert response.json()["user_id"] == str(user_id)
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
     assert calls == {
         "subject": "stable-google-sub",
         "email": "user@example.com",
