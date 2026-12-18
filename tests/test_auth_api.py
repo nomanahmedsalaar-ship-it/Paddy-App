@@ -203,3 +203,68 @@ def test_workspace_creation_rejects_unknown_type(monkeypatch) -> None:
         headers={"Authorization": "Bearer valid-token"},
     )
     assert response.status_code == 422
+
+
+def test_purchase_quote_calculates_decimal_total_without_persisting(monkeypatch) -> None:
+    user_id = uuid4()
+    unit_id = uuid4()
+    monkeypatch.setattr(api, "get_session_user", lambda token: user_id)
+    response = client.post(
+        "/trades/purchases/quote",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "lines": [
+                {
+                    "description": "Super Basmati paddy",
+                    "variety": "Super Basmati",
+                    "quantity": "12.500",
+                    "unit_id": str(unit_id),
+                    "rate": "2500.00",
+                    "rate_unit_id": str(unit_id),
+                },
+                {
+                    "description": "IRRI paddy",
+                    "quantity": "2",
+                    "unit_id": str(unit_id),
+                    "rate": "1800",
+                    "rate_unit_id": str(unit_id),
+                },
+            ]
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["persisted"] is False
+    assert data["subtotal"] == "34850.00"
+    assert data["total_amount"] == "34850.00"
+    assert data["confirmation_required"] is True
+    assert data["lines"][0]["line_amount"] == "31250.00"
+
+
+def test_purchase_quote_requires_authentication() -> None:
+    response = client.post(
+        "/trades/purchases/quote",
+        json={"lines": []},
+    )
+    assert response.status_code == 401
+
+
+def test_purchase_quote_rejects_implicit_unit_conversion(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: uuid4())
+    response = client.post(
+        "/trades/purchases/quote",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "lines": [{
+                "description": "Paddy",
+                "quantity": "10",
+                "unit_id": str(uuid4()),
+                "rate": "2500",
+                "rate_unit_id": str(uuid4()),
+            }]
+        },
+    )
+
+    assert response.status_code == 422
+    assert "units must match" in response.json()["detail"]
