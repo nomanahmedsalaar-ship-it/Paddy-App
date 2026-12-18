@@ -1,16 +1,29 @@
 "HTTP application entry point and authenticated identity endpoints."
 from __future__ import annotations
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from paddy_app import __version__, auth
-from paddy_app.database import check_database, create_google_session, get_session_user, get_workspace_for_user, list_user_workspaces, revoke_session
+from paddy_app.database import check_database, create_google_session, create_workspace_for_user, get_session_user, get_workspace_for_user, list_user_workspaces, revoke_session
 
 app = FastAPI(title="Paddy App API", version=__version__, description="Backend foundation for Paddy App — Digital Munshi.")
 
 class GoogleSignInRequest(BaseModel):
     id_token: str = Field(min_length=1, max_length=8192)
+
+class WorkspaceCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    workspace_type: Literal["trader", "farmer", "mixed"]
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Workspace name cannot be blank")
+        return cleaned
+
 
 class SessionResponse(BaseModel):
     access_token: str
@@ -68,6 +81,14 @@ def session_identity(user_id: Annotated[UUID, Depends(current_user_id)]) -> dict
 @app.post("/auth/logout", status_code=204, tags=["authentication"])
 def logout(user_id: Annotated[UUID, Depends(current_user_id)], authorization: Annotated[str | None, Header()] = None) -> None:
     revoke_session(_bearer_token(authorization), user_id)
+
+@app.post("/workspaces", status_code=201, tags=["workspaces"])
+def create_workspace(
+    payload: WorkspaceCreateRequest,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict[str, str]:
+    return create_workspace_for_user(user_id, payload.name, payload.workspace_type)
+
 
 @app.get("/workspaces", tags=["workspaces"])
 def workspaces(user_id: Annotated[UUID, Depends(current_user_id)]) -> dict[str, list[dict[str, str]]]:
