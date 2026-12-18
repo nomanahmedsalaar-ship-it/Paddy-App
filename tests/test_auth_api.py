@@ -1,6 +1,6 @@
 """Tests for Google sign-in, bearer sessions, and workspace authorization."""
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
