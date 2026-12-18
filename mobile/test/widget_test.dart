@@ -56,6 +56,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
-    expect(find.text('Yeh maloomat zaroori hai'), findsOneWidget);
+    expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
   });
 }
