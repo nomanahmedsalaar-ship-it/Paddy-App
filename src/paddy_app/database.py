@@ -112,14 +112,13 @@ def create_workspace_for_user(user_id: uuid.UUID, name: str, workspace_type: str
                 "SELECT set_config('app.current_workspace_id', %s, true)",
                 (str(workspace_id),),
             )
-            row = connection.execute(
+            connection.execute(
                 """
                 INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
                 VALUES (%s, %s, %s, %s)
-                RETURNING id, name, workspace_type, default_currency
                 """,
                 (workspace_id, name, workspace_type, user_id),
-            ).fetchone()
+            )
             connection.execute(
                 """
                 INSERT INTO workspace_members
@@ -128,6 +127,13 @@ def create_workspace_for_user(user_id: uuid.UUID, name: str, workspace_type: str
                 """,
                 (workspace_id, user_id),
             )
+            row = connection.execute(
+                """
+                SELECT id, name, workspace_type, default_currency
+                FROM workspaces WHERE id = %s
+                """,
+                (workspace_id,),
+            ).fetchone()
     return {
         "workspace_id": str(row["id"]),
         "name": row["name"],
