@@ -15,7 +15,7 @@ flutter run
 
 ## Current preview
 
-The first screen lets a user choose Trader or Farmer and opens a large-button Digital Munshi workspace preview. Transaction, authentication, cloud sync, voice, and persistence are not implemented yet. Do not distribute this preview as a production bookkeeping app.
+The app currently includes Trader/Farmer workspace selection and a trader purchase-entry preview with supplier, variety, quantity, selected unit, rate, a deterministic quantity × rate total, input validation, and an explicit read-back confirmation dialog. It does not yet persist the confirmed entry. Authentication, cloud sync, voice, farmer diary capture, and the production ledger are not implemented. Do not distribute this preview as a production bookkeeping app.
 
 ## Android APK
 
