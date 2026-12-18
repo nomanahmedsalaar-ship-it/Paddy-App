@@ -237,12 +237,17 @@ ALTER TABLE workspace_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workspace_members FORCE ROW LEVEL SECURITY;
 CREATE POLICY workspace_members_select ON workspace_members
     FOR SELECT
-    USING (user_id = app_private.current_user_id()
-           OR workspace_id = app_private.current_workspace_id());
-CREATE POLICY workspace_members_write ON workspace_members
-    FOR ALL
+    USING (user_id = app_private.current_user_id());
+CREATE POLICY workspace_members_insert ON workspace_members
+    FOR INSERT
+    WITH CHECK (workspace_id = app_private.current_workspace_id());
+CREATE POLICY workspace_members_update ON workspace_members
+    FOR UPDATE
     USING (workspace_id = app_private.current_workspace_id())
     WITH CHECK (workspace_id = app_private.current_workspace_id());
+CREATE POLICY workspace_members_delete ON workspace_members
+    FOR DELETE
+    USING (workspace_id = app_private.current_workspace_id());
 
 ALTER TABLE workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE workspaces FORCE ROW LEVEL SECURITY;
@@ -257,10 +262,16 @@ CREATE POLICY workspaces_member_access ON workspaces
               AND wm.status = 'active'
         )
     );
-CREATE POLICY workspaces_backend_write ON workspaces
-    FOR ALL
+CREATE POLICY workspaces_backend_insert ON workspaces
+    FOR INSERT
+    WITH CHECK (id = app_private.current_workspace_id());
+CREATE POLICY workspaces_backend_update ON workspaces
+    FOR UPDATE
     USING (id = app_private.current_workspace_id())
     WITH CHECK (id = app_private.current_workspace_id());
+CREATE POLICY workspaces_backend_delete ON workspaces
+    FOR DELETE
+    USING (id = app_private.current_workspace_id());
 
 -- Apply the same workspace boundary to every business-data table.
 DO $$
