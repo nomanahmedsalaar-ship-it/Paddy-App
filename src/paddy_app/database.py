@@ -29,8 +29,7 @@ def create_google_session(subject: str, email: str, user_agent: str | None = Non
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("ascii")).digest()
     expires_at = datetime.now(UTC) + timedelta(days=30)
-    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
-        with connection.transaction():
+    with psycopg.connect(_database_url(), row_factory=dict_row) as connection, connection.transaction():
             _set_user_context(connection, user_id)
             connection.execute(
                 "INSERT INTO users (id, display_name, preferred_locale) VALUES (%s, %s, 'ur') ON CONFLICT (id) DO NOTHING",
@@ -68,8 +67,7 @@ def get_session_user(raw_token: str) -> uuid.UUID | None:
 
 def revoke_session(raw_token: str, user_id: uuid.UUID) -> None:
     digest = hashlib.sha256(raw_token.encode("ascii")).digest()
-    with psycopg.connect(_database_url()) as connection:
-        with connection.transaction():
+    with psycopg.connect(_database_url()) as connection, connection.transaction():
             _set_user_context(connection, user_id)
             connection.execute(
                 "UPDATE app_sessions SET revoked_at = now() WHERE token_hash = %s AND user_id = %s AND revoked_at IS NULL",
@@ -77,8 +75,7 @@ def revoke_session(raw_token: str, user_id: uuid.UUID) -> None:
             )
 
 def list_user_workspaces(user_id: uuid.UUID) -> list[dict[str, str]]:
-    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
-        with connection.transaction():
+    with psycopg.connect(_database_url(), row_factory=dict_row) as connection, connection.transaction():
             _set_user_context(connection, user_id)
             rows = connection.execute(
                 """SELECT workspace_id, role FROM workspace_members
@@ -89,8 +86,7 @@ def list_user_workspaces(user_id: uuid.UUID) -> list[dict[str, str]]:
     return [{"workspace_id": str(row["workspace_id"]), "role": row["role"]} for row in rows]
 
 def get_workspace_for_user(user_id: uuid.UUID, workspace_id: uuid.UUID) -> dict[str, str] | None:
-    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
-        with connection.transaction():
+    with psycopg.connect(_database_url(), row_factory=dict_row) as connection, connection.transaction():
             _set_user_context(connection, user_id)
             connection.execute("SELECT set_config('app.current_workspace_id', %s, true)", (str(workspace_id),))
             row = connection.execute(
@@ -107,8 +103,7 @@ def get_workspace_for_user(user_id: uuid.UUID, workspace_id: uuid.UUID) -> dict[
 def create_workspace_for_user(user_id: uuid.UUID, name: str, workspace_type: str) -> dict[str, str]:
     """Create a workspace and its owner membership atomically."""
     workspace_id = uuid.uuid4()
-    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
-        with connection.transaction():
+    with psycopg.connect(_database_url(), row_factory=dict_row) as connection, connection.transaction():
             _set_user_context(connection, user_id)
             connection.execute(
                 "SELECT set_config('app.current_workspace_id', %s, true)",
