@@ -134,6 +134,44 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     (workspace_b,),
                 )
 
+        # Reuse the same physical connection for a second request. A
+        # transaction-local workspace setting from request A must not leak.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(user_b),),
+            )
+            # Deliberately omit app.current_workspace_id: request A's value
+            # must have been cleared automatically at transaction end.
+            # Assert the setting itself was cleared, not merely that RLS
+            # happens to hide rows for this different user.
+            workspace_context = conn.execute(
+                "SELECT current_setting('app.current_workspace_id', true)"
+            ).fetchone()
+            assert workspace_context in ((None,), ('',))
+
+            leaked_context_rows = conn.execute(
+                "SELECT display_name FROM parties ORDER BY display_name"
+            ).fetchall()
+            assert leaked_context_rows == []
+
+        # The same reused connection can then serve user B in workspace B.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(user_b),),
+            )
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_b),),
+            )
+            visible_b = conn.execute(
+                "SELECT display_name FROM parties ORDER BY display_name"
+            ).fetchall()
+            assert visible_b == [("Party B",)]
+
         # A posted journal entry must balance exactly in its currency.
         cash_account, sales_account = uuid4(), uuid4()
         conn.execute(
