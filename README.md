@@ -41,6 +41,7 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
 - [Development roadmap](ROADMAP.md)
 - [Farmer & agriculture workflows](docs/FARMER_AGRICULTURE_WORKFLOWS.md)
+- [Google sign-in, cloud data & sync architecture](docs/AUTH_CLOUD_DATA_ARCHITECTURE.md)
 
 ## Project status
 
