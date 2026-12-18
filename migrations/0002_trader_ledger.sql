@@ -312,7 +312,7 @@ DECLARE
     payment_direction TEXT;
     payment_status TEXT;
     document_party UUID;
-    document_type TEXT;
+    v_document_type TEXT;
     document_status TEXT;
 BEGIN
     SELECT party_id, direction, status
@@ -321,7 +321,7 @@ BEGIN
     WHERE id = NEW.payment_id AND workspace_id = NEW.workspace_id;
 
     SELECT party_id, document_type, status
-      INTO document_party, document_type, document_status
+      INTO document_party, v_document_type, document_status
     FROM trade_documents
     WHERE id = NEW.trade_document_id AND workspace_id = NEW.workspace_id;
 
@@ -330,8 +330,8 @@ BEGIN
             USING ERRCODE = '23514';
     END IF;
 
-    IF (payment_direction = 'received' AND document_type <> 'sale')
-       OR (payment_direction = 'paid' AND document_type <> 'purchase') THEN
+    IF (payment_direction = 'received' AND v_document_type <> 'sale')
+       OR (payment_direction = 'paid' AND v_document_type <> 'purchase') THEN
         RAISE EXCEPTION 'Payment direction does not match trade document type'
             USING ERRCODE = '23514';
     END IF;
