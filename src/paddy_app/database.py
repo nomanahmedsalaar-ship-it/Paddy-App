@@ -1,10 +1,12 @@
 "PostgreSQL access helpers for identity, sessions, and workspace context."
 from __future__ import annotations
+
 import hashlib
 import os
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+
 import psycopg
 from psycopg.rows import dict_row
 
