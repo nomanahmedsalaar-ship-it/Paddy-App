@@ -45,10 +45,11 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 - [Database architecture](docs/DATABASE_ARCHITECTURE.md)
 - [Initial PostgreSQL migration](migrations/0001_core_schema.sql)
 - [Trader ledger migration](migrations/0002_trader_ledger.sql)
+- [Stock movement migration](migrations/0003_stock_movements.sql)
 
 ## Current repository status
 
-The repository has an independent Python package scaffold and PostgreSQL migrations for Google identity records, workspaces, role memberships, configurable units, parties, farms, crop seasons, trader purchase/sale documents, quality assessments, payments, allocations, and a double-entry journal with deferred balance checks. PostgreSQL CI integration tests exercise migration execution, workspace isolation, journal balancing, and allocation limits. This remains database foundation work: Google OAuth login, application APIs, stock movement workflows, voice assistant, sync service, and user interface are **not implemented yet**. Migration files are not a deployed database; apply them only through a controlled migration process.
+The repository has an independent Python package scaffold and PostgreSQL migrations for Google identity records, workspaces, role memberships, configurable units, parties, farms, crop seasons, trader purchase/sale documents, quality assessments, payments, allocations, a double-entry journal with deferred balance checks, and an immutable stock movement ledger with derived on-hand balances. PostgreSQL CI integration tests exercise migration execution, workspace isolation, journal balancing, and allocation limits. This remains database foundation work: Google OAuth login, application APIs, stock transfer/adjustment workflows, voice assistant, sync service, and user interface are **not implemented yet**. Migration files are not a deployed database; apply them only through a controlled migration process.
 
 ## Development setup
 
