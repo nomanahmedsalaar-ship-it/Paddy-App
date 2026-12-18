@@ -13,6 +13,7 @@ from paddy_app.database import (
     check_database,
     create_google_session,
     create_party,
+    create_purchase_draft,
     create_workspace_for_user,
     get_session_user,
     get_workspace_for_user,
@@ -278,3 +279,39 @@ def parties(
     query: str = "",
 ) -> dict[str, list[dict]]:
     return {"parties": search_parties(user_id, workspace_id, query.strip()[:100])}
+
+
+class PurchaseDraftRequest(BaseModel):
+    party_id: UUID
+    client_mutation_id: UUID
+    lines: list[PurchaseQuoteLine] = Field(min_length=1, max_length=100)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+@app.post(
+    "/workspaces/{workspace_id}/trades/purchases",
+    status_code=201,
+    tags=["trading"],
+)
+def save_purchase_draft(
+    workspace_id: UUID,
+    payload: PurchaseDraftRequest,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict:
+    for line in payload.lines:
+        if line.unit_id != line.rate_unit_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Quantity and rate units must match until a workspace conversion is configured",
+            )
+    try:
+        return create_purchase_draft(
+            user_id,
+            workspace_id,
+            payload.party_id,
+            payload.client_mutation_id,
+            [line.model_dump() for line in payload.lines],
+            payload.notes,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=404, detail="Workspace not found") from exc
