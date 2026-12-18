@@ -25,12 +25,12 @@ ALTER TABLE app_sessions FORCE ROW LEVEL SECURITY;
 CREATE FUNCTION app_private.current_session_token_hash()
 RETURNS BYTEA
 LANGUAGE SQL STABLE
-AS $
+AS $$
     SELECT decode(
         NULLIF(current_setting('app.current_session_token_hash', TRUE), ''),
         'hex'
     )
-$;
+$$;
 
 CREATE POLICY app_sessions_digest_lookup ON app_sessions
     FOR SELECT
