@@ -119,7 +119,7 @@ CREATE TRIGGER stock_movements_are_immutable
 BEFORE UPDATE OR DELETE ON stock_movements
 FOR EACH ROW EXECUTE FUNCTION app_private.reject_stock_movement_mutation();
 
-CREATE VIEW stock_on_hand AS
+CREATE VIEW stock_on_hand WITH (security_invoker = true) AS
 SELECT
     workspace_id,
     godown_id,
