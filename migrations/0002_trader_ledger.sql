@@ -312,7 +312,11 @@ DECLARE
     payment_amount NUMERIC(20, 2);
     allocated_total NUMERIC(20, 2);
 BEGIN
-    target_payment_id := COALESCE(NEW.payment_id, OLD.payment_id);
+    IF TG_TABLE_NAME = 'payments' THEN
+        target_payment_id := COALESCE(NEW.id, OLD.id);
+    ELSE
+        target_payment_id := COALESCE(NEW.payment_id, OLD.payment_id);
+    END IF;
 
     SELECT amount INTO payment_amount
     FROM payments
