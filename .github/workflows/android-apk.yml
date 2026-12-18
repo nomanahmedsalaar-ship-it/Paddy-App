@@ -29,10 +29,13 @@ jobs:
           cache: true
       - name: Generate Android and iOS platform projects
         working-directory: mobile
-        run: flutter create --platforms=android,ios --project-name paddy_app --org pk.paddyapp .
+        run: flutter create --platforms=android,ios --project-name paddy_app --org com.paddyapp --overwrite .
       - name: Install dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Analyze Dart code
+        working-directory: mobile
+        run: flutter analyze
       - name: Run widget tests
         working-directory: mobile
         run: flutter test
