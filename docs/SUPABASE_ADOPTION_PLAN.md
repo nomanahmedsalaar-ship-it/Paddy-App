@@ -1,6 +1,6 @@
 # Supabase Adoption Plan
 
-**Status:** Proposed staged adoption plan. No Supabase project has been provisioned and no production database has been changed.
+**Status:** Staged adoption plan. A disposable Supabase project has now been provisioned by the project owner; no Paddy App migration or production data has been applied.
 
 ## Decision
 
@@ -13,7 +13,7 @@ This minimizes simultaneous changes to database hosting, authentication, and mob
 ## Current repository facts
 
 - The backend depends on FastAPI and psycopg and already uses PostgreSQL migrations.
-- Migrations 0001–0005 define core workspace data, trading/stock foundations, audit events, devices, and offline-sync integrity.
+- The repository currently contains migrations 0001–0003 for core workspace data, trader ledger, and stock movements. The integration test references 0004 and 0005, but those SQL files are currently missing from the reviewed branch; this is a blocking repository inconsistency.
 - Workspace policies use `app_private.current_user_id()` and `app_private.current_workspace_id()`.
 - Google token verification exists, but the verifier does not create Paddy App sessions or authorize workspaces.
 - The Google sign-in API contract is documented separately; its endpoint and session lifecycle are not yet implemented.
@@ -43,7 +43,7 @@ This minimizes simultaneous changes to database hosting, authentication, and mob
 
 Run these checks against a disposable Supabase staging project before selecting it for production:
 
-1. Apply migrations 0001–0005 in order using the documented migration process.
+1. Reconcile the missing migration files 0004/0005 with the integration test and architecture documentation. Do not apply the current migration set to staging until this mismatch is resolved.
 2. Verify required PostgreSQL extensions and privileges, including UUID generation and any extension used by citext or other schema objects.
 3. Verify schema ownership, function ownership, trigger creation, grants, and RLS FORCE behavior under Supabase's managed roles.
 4. Run the complete PostgreSQL integration suite against staging, including workspace isolation, balanced journals, allocation limits, stock immutability, sync idempotency, device revocation, and append-only audit history.
@@ -62,9 +62,10 @@ A successful migration alone is not acceptance. The full test suite and isolatio
 - Record required database roles, connection mode, backup policy, and restore procedure.
 
 ### Phase 1 — staging compatibility
-- Create a separate Supabase staging project only when project access and credentials are available.
-- Apply migrations 0001–0005 to staging.
-- Run and fix compatibility tests in a dedicated branch.
+- A disposable Supabase project is now available; keep it empty until the repository migration mismatch is resolved.
+- Restore or deliberately remove the missing 0004/0005 references, then review the complete migration sequence.
+- Run the PostgreSQL integration test locally against a fresh disposable PostgreSQL database before pointing it at Supabase.
+- Apply the verified migration sequence to Supabase staging and run compatibility tests in a dedicated branch.
 - Never point customer builds or production data at this project.
 
 ### Phase 2 — backend connection
