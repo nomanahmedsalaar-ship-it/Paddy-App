@@ -343,3 +343,87 @@ def test_party_creation_rejects_blank_name(monkeypatch) -> None:
         json={"party_type": "buyer", "display_name": "   "},
     )
     assert response.status_code == 422
+
+
+def test_purchase_draft_requires_authentication() -> None:
+    response = client.post(
+        f"/workspaces/{uuid4()}/trades/purchases",
+        json={
+            "party_id": str(uuid4()),
+            "client_mutation_id": str(uuid4()),
+            "lines": [{
+                "description": "Paddy",
+                "quantity": "5",
+                "unit_id": str(uuid4()),
+                "rate": "2500",
+                "rate_unit_id": str(uuid4()),
+            }],
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_purchase_draft_persists_with_idempotency_key(monkeypatch) -> None:
+    user_id = uuid4()
+    workspace_id = uuid4()
+    party_id = uuid4()
+    mutation_id = uuid4()
+    unit_id = uuid4()
+    calls = []
+    monkeypatch.setattr(api, "get_session_user", lambda token: user_id)
+
+    def save(uid, wid, pid, mutation, lines, notes):
+        calls.append((uid, wid, pid, mutation, lines, notes))
+        return {
+            "purchase_id": str(uuid4()),
+            "document_number": "PUR-123456789ABC",
+            "currency": "PKR",
+            "subtotal": "12500.00",
+            "total_amount": "12500.00",
+            "status": "draft",
+            "replayed": False,
+        }
+
+    monkeypatch.setattr(api, "create_purchase_draft", save)
+    response = client.post(
+        f"/workspaces/{workspace_id}/trades/purchases",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "party_id": str(party_id),
+            "client_mutation_id": str(mutation_id),
+            "lines": [{
+                "description": "IRRI-6",
+                "variety": "IRRI-6",
+                "quantity": "5",
+                "unit_id": str(unit_id),
+                "rate": "2500",
+                "rate_unit_id": str(unit_id),
+            }],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["status"] == "draft"
+    assert response.json()["currency"] == "PKR"
+    assert calls[0][0:4] == (user_id, workspace_id, party_id, mutation_id)
+    assert calls[0][4][0]["quantity"] == Decimal("5")
+
+
+def test_purchase_draft_rejects_implicit_unit_conversion(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: uuid4())
+    response = client.post(
+        f"/workspaces/{uuid4()}/trades/purchases",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "party_id": str(uuid4()),
+            "client_mutation_id": str(uuid4()),
+            "lines": [{
+                "description": "Paddy",
+                "quantity": "5",
+                "unit_id": str(uuid4()),
+                "rate": "2500",
+                "rate_unit_id": str(uuid4()),
+            }],
+        },
+    )
+    assert response.status_code == 422
