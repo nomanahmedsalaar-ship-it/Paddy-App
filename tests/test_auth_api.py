@@ -143,3 +143,59 @@ def test_workspace_selection_returns_authorized_workspace(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json() == workspace
+
+
+
+def test_workspace_creation_requires_session(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: None)
+    response = client.post(
+        "/workspaces",
+        json={"name": "My Paddy Business", "workspace_type": "trader"},
+    )
+    assert response.status_code == 401
+
+
+def test_workspace_creation_creates_owner_membership(monkeypatch) -> None:
+    user_id = uuid4()
+    expected = {
+        "workspace_id": str(uuid4()),
+        "name": "My Paddy Business",
+        "workspace_type": "trader",
+        "currency": "PKR",
+        "role": "owner",
+    }
+    calls = []
+    monkeypatch.setattr(api, "get_session_user", lambda token: user_id)
+
+    def create_workspace(uid, name, workspace_type):
+        calls.append((uid, name, workspace_type))
+        return expected
+
+    monkeypatch.setattr(api, "create_workspace_for_user", create_workspace)
+    response = client.post(
+        "/workspaces",
+        json={"name": "  My Paddy Business  ", "workspace_type": "trader"},
+        headers={"Authorization": "Bearer valid-token"},
+    )
+
+    assert response.status_code == 201
+    assert response.json() == expected
+    assert calls == [(user_id, "My Paddy Business", "trader")]
+
+
+def test_workspace_creation_rejects_blank_name() -> None:
+    response = client.post(
+        "/workspaces",
+        json={"name": "   ", "workspace_type": "farmer"},
+        headers={"Authorization": "Bearer valid-token"},
+    )
+    assert response.status_code == 422
+
+
+def test_workspace_creation_rejects_unknown_type() -> None:
+    response = client.post(
+        "/workspaces",
+        json={"name": "Business", "workspace_type": "fuel_station"},
+        headers={"Authorization": "Bearer valid-token"},
+    )
+    assert response.status_code == 422
