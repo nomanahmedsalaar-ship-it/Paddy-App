@@ -381,3 +381,18 @@ erDiagram
 |---|---|---|
 | 1.0 | 2026-12-18 | Initial production-oriented draft |
 | 1.1 | 2026-12-18 | Aligned workspace terminology with existing architecture; strengthened composite tenant references and PostgreSQL RLS; added balanced journal model, payment allocation, harvest lots, versioned unit conversions, and sync idempotency tests |
+| 1.2 | 2026-12-18 | Implemented migration 0004 for user-bound devices, idempotent offline operation keys, workspace-scoped sync operations, and append-only audit events with RLS |
+
+
+## 17. Implemented audit and offline-sync schema (migration 0004)
+
+Migration `0004_audit_and_sync.sql` implements the first database layer for offline operation replay and audit history:
+
+- `devices` binds each registered device to one app user. Revoked devices remain identifiable for audit and sync rejection.
+- `sync_operations` stores the submitting user/device, client-generated operation UUID, operation type, entity reference, JSON payload/result, processing state, and timestamps.
+- A unique constraint on `(workspace_id, device_id, client_operation_id)` makes a repeated client operation identifiable and prevents a second row from being created.
+- Sync rows are visible only to the authenticated user in the transaction-selected workspace, with active membership and device ownership checked by database constraints/policies.
+- `audit_events` stores actor, workspace, entity, action, optional before/after JSON, request ID, and event time.
+- Audit events allow member-scoped reads and authenticated inserts only. A database trigger rejects update/delete so corrections are represented by new events.
+
+The migration does not yet implement the sync HTTP API, conflict-resolution workflow, device enrollment/revocation endpoints, or the service layer that validates Google identity and workspace permissions. Those must be completed and tested before production use. The client must not be trusted to choose its own authenticated user or workspace context.
