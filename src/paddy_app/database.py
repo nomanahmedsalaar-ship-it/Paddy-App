@@ -220,3 +220,65 @@ def create_workspace_for_user(
         "currency": row["default_currency"],
         "role": "owner",
     }
+
+
+def create_party(
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    party_type: str,
+    display_name: str,
+    phone: str | None = None,
+    address_text: str | None = None,
+    notes: str | None = None,
+) -> dict[str, str | None]:
+    """Create a party inside a workspace the caller actively belongs to."""
+    party_id = uuid.uuid4()
+    with (
+        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        connection.transaction(),
+    ):
+        _set_user_context(connection, user_id)
+        connection.execute(
+            "SELECT set_config('app.current_workspace_id', %s, true)",
+            (str(workspace_id),),
+        )
+        row = connection.execute(
+            """
+            INSERT INTO parties
+                (id, workspace_id, party_type, display_name, phone, address_text, notes)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, party_type, display_name, phone, address_text, notes
+            """,
+            (party_id, workspace_id, party_type, display_name, phone, address_text, notes),
+        ).fetchone()
+    return {key: str(value) if key == "id" else value for key, value in row.items()}
+
+
+def search_parties(
+    user_id: uuid.UUID, workspace_id: uuid.UUID, query: str
+) -> list[dict[str, str | None]]:
+    """Search only active, non-deleted parties in the caller's workspace."""
+    with (
+        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        connection.transaction(),
+    ):
+        _set_user_context(connection, user_id)
+        connection.execute(
+            "SELECT set_config('app.current_workspace_id', %s, true)",
+            (str(workspace_id),),
+        )
+        rows = connection.execute(
+            """
+            SELECT id, party_type, display_name, phone, address_text, notes
+            FROM parties
+            WHERE workspace_id = %s AND deleted_at IS NULL
+              AND (%s = '' OR display_name ILIKE %s OR phone ILIKE %s)
+            ORDER BY display_name
+            LIMIT 50
+            """,
+            (workspace_id, query, f"%{query}%", f"%{query}%"),
+        ).fetchall()
+    return [
+        {key: str(value) if key == "id" else value for key, value in row.items()}
+        for row in rows
+    ]
