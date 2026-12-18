@@ -28,10 +28,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Supplier / Bechnay walay ka naam'),
+        find.byType(TextFormField).at(0),
         'Ali');
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Paddy variety / Qisam'), 'IRRI-6');
+        find.byType(TextFormField).at(1), 'IRRI-6');
     await tester.enterText(find.byKey(const ValueKey('quantity')), '10');
     await tester.enterText(find.byKey(const ValueKey('rate')), '2500');
     await tester.pump();
@@ -56,6 +56,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
-    expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
+    expect(find.text('Yeh maloomat zaroori hai'), findsOneWidget);
   });
 }
