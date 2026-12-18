@@ -189,10 +189,12 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """
             INSERT INTO trade_documents
                 (id, workspace_id, document_type, document_number,
-                 party_id, subtotal, deductions, total_amount, client_mutation_id)
-            VALUES (%s, %s, 'sale', 'SALE-1', %s, 100, 0, 100, %s)
+                 party_id, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-1', %s, 100, 0, 100, 'confirmed',
+                    %s, now(), %s)
             """,
-            (document_id, workspace_a, party_a, uuid4()),
+            (document_id, workspace_a, party_a, user_a, uuid4()),
         )
         conn.execute(
             """
