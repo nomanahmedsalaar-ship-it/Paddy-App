@@ -22,7 +22,8 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 - **Paddy inventory:** stock by variety, location/godown, and transaction.
 - **Quality records:** variety, moisture, broken grain, dirt/foreign matter, colour, and other defects.
 - **Weight and local units:** maund, kilogram, bag/bora, and configurable local conversions.
-- **Business costs and reports:** expenses, transport, handling, daily summaries, outstanding balances, and profit calculations.
+- **Farmer & agriculture workspace:** farms, fields, crop seasons, input use, irrigation, labour, harvest, yield, and season expenses.
+- **Business costs and reports:** expenses, transport, handling, daily summaries, outstanding balances, and transparent profit calculations.
 - **Data portability:** backup, restore, and clear export/printable records.
 
 ## Trust and safety principles
@@ -30,15 +31,16 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 1. Never silently create, alter, settle, or delete a financial transaction. Read it back and obtain confirmation.
 2. Show the underlying numbers and calculation breakdown; do not present unexplained AI-generated totals.
 3. Keep a visible transaction history and correction/audit trail.
-4. Preserve manual-register workflows during onboarding; do not force customers to abandon paper records.
+4. Preserve manual-register and paper-diary workflows during onboarding; do not force customers to abandon them.
 5. Clearly distinguish confirmed records from drafts, estimates, and AI suggestions.
-6. Protect each business's data with appropriate access controls and backups.
+6. Protect each business's and farmer's data with appropriate access controls and backups.
 7. Do not claim a feature is available until it is implemented and tested.
 
 ## Documentation
 
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
 - [Development roadmap](ROADMAP.md)
+- [Farmer & agriculture workflows](docs/FARMER_AGRICULTURE_WORKFLOWS.md)
 
 ## Project status
 
@@ -46,4 +48,4 @@ This repository is the product's planning and development home. The roadmap desc
 
 ## Development approach
 
-Build with local traders and real workflows. Validate one complete purchase-to-payment-to-ledger journey before expanding into complex modules. Prioritize reliability, clarity, and trust over feature count.
+Build with local traders and real farmers. Validate one complete purchase-to-payment-to-ledger journey and one complete field-to-harvest-to-season-summary journey. Prioritize reliability, clarity, and trust over feature count.
