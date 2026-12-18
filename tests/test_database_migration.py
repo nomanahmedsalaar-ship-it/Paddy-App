@@ -89,13 +89,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
             assert visible == [("Party A",)]
 
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                conn.execute(
-                    """
-                    INSERT INTO parties (workspace_id, party_type, display_name)
-                    VALUES (%s, 'buyer', 'Unauthorized')
-                    """,
-                    (workspace_b,),
-                )
+                with conn.transaction():
+                    conn.execute(
+                        """
+                        INSERT INTO parties (workspace_id, party_type, display_name)
+                        VALUES (%s, 'buyer', 'Unauthorized')
+                        """,
+                        (workspace_b,),
+                    )
 
         # Composite foreign keys must reject a cross-workspace relationship.
         with pytest.raises(psycopg.errors.ForeignKeyViolation):
