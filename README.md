@@ -43,9 +43,22 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 - [Farmer & agriculture workflows](docs/FARMER_AGRICULTURE_WORKFLOWS.md)
 - [Google sign-in, cloud data & sync architecture](docs/AUTH_CLOUD_DATA_ARCHITECTURE.md)
 
-## Project status
+## Current repository status
 
-This repository is the product's planning and development home. The roadmap describes intended phases; it is not a claim that every listed feature is already implemented. Existing prototype functionality must be audited and tested before being marked production-ready.
+The repository now has an independent Python package scaffold under `src/paddy_app/`, basic project configuration, and a starter test. The previous unrelated `src/hermes/` prototype and its tests have been removed. Paddy App's actual trading, farmer, authentication, database, and user-interface features are **not implemented yet**. Documentation describes intended behavior, not shipped functionality.
+
+## Development setup
+
+Requires Python 3.11 or newer.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+pytest
+```
+
+On Windows PowerShell, activate with `.venv\\Scripts\\Activate.ps1`.
 
 ## Development approach
 
