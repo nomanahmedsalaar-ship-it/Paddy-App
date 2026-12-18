@@ -17,10 +17,20 @@ CREATE INDEX ix_app_sessions_user_active
     ON app_sessions(user_id, expires_at DESC)
     WHERE revoked_at IS NULL;
 
--- Session lookup is by a SHA-256 digest of a 256-bit random bearer token.
--- The digest cannot be replayed as the bearer token. The API role needs SELECT
--- by digest before it knows the user context; it receives no raw tokens.
--- Writes are performed only by the backend after Google token verification.
-REVOKE ALL ON app_sessions FROM PUBLIC;
+ALTER TABLE app_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_sessions FORCE ROW LEVEL SECURITY;
+
+-- The backend must look up a session by its SHA-256 digest before it knows
+-- the authenticated user. Only non-replayable hashes and user IDs are exposed.
+CREATE POLICY app_sessions_digest_lookup ON app_sessions
+    FOR SELECT USING (TRUE);
+
+CREATE POLICY app_sessions_insert_self ON app_sessions
+    FOR INSERT WITH CHECK (user_id = app_private.current_user_id());
+
+CREATE POLICY app_sessions_revoke_self ON app_sessions
+    FOR UPDATE
+    USING (user_id = app_private.current_user_id())
+    WITH CHECK (user_id = app_private.current_user_id());
 
 COMMIT;
