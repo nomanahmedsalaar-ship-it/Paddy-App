@@ -1,7 +1,7 @@
 """HTTP application entry point and authenticated identity endpoints."""
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field, field_validator
 from paddy_app import __version__, auth
 from paddy_app.database import (
     check_database,
-    create_party,
     create_google_session,
+    create_party,
     create_workspace_for_user,
     get_session_user,
     get_workspace_for_user,
