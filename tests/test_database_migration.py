@@ -88,6 +88,19 @@ def test_initial_migration_and_workspace_isolation() -> None:
             ).fetchall()
             assert visible == [("Party A",)]
 
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_b),),
+            )
+            hidden_workspace = conn.execute(
+                "SELECT id FROM workspaces"
+            ).fetchall()
+            assert hidden_workspace == []
+
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_a),),
+            )
             with pytest.raises(psycopg.errors.InsufficientPrivilege):
                 with conn.transaction():
                     conn.execute(
