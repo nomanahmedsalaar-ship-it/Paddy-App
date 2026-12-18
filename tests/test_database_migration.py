@@ -28,11 +28,15 @@ def test_initial_migration_and_workspace_isolation() -> None:
     stock_migration = (
         MIGRATION.parent / "0003_stock_movements.sql"
     ).read_text(encoding="utf-8")
+    audit_sync_migration = (
+        MIGRATION.parent / "0004_audit_and_sync.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
         conn.execute(trader_migration, prepare=False)
         conn.execute(stock_migration, prepare=False)
+        conn.execute(audit_sync_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -292,4 +296,54 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 VALUES (%s, %s, 'Invalid cross-workspace farm')
                 """,
                 (workspace_a, party_b),
+            )
+
+        # Offline retries are idempotent for a device/client operation pair.
+        device_id, operation_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO devices (id, user_id, label)
+            VALUES (%s, %s, 'Test phone')
+            """,
+            (device_id, user_a),
+        )
+        sync_values = (
+            workspace_a, user_a, device_id, operation_id,
+            "create", "trade_document",
+        )
+        conn.execute(
+            """
+            INSERT INTO sync_operations
+                (workspace_id, user_id, device_id, client_operation_id,
+                 operation_type, entity_type)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            sync_values,
+        )
+        with pytest.raises(psycopg.errors.UniqueViolation):
+            conn.execute(
+                """
+                INSERT INTO sync_operations
+                    (workspace_id, user_id, device_id, client_operation_id,
+                     operation_type, entity_type)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                sync_values,
+            )
+
+        # Audit events are append-only; corrections require new events.
+        audit_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO audit_events
+                (id, workspace_id, actor_user_id, entity_type, entity_id, action,
+                 after_data)
+            VALUES (%s, %s, %s, 'trade_document', %s, 'create', '{"status":"draft"}')
+            """,
+            (audit_id, workspace_a, user_a, uuid4()),
+        )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE audit_events SET action = 'update' WHERE id = %s",
+                (audit_id,),
             )
