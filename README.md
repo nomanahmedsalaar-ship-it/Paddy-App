@@ -45,7 +45,7 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 
 ## Current repository status
 
-The repository now has an independent Python package scaffold under `src/paddy_app/`, basic project configuration, and a starter test. The previous unrelated `src/hermes/` prototype and its tests have been removed. Paddy App's actual trading, farmer, authentication, database, and user-interface features are **not implemented yet**. Documentation describes intended behavior, not shipped functionality.
+The repository now has an independent Python package scaffold under `src/paddy_app/`, basic project configuration, and a starter test. The initial unrelated prototype files have been removed. Paddy App's actual trading, farmer, authentication, database, and user-interface features are **not implemented yet**. Documentation describes intended behavior, not shipped functionality.
 
 ## Development setup
 
