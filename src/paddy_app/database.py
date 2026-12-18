@@ -100,3 +100,38 @@ def get_workspace_for_user(user_id: uuid.UUID, workspace_id: uuid.UUID) -> dict[
     if row is None:
         return None
     return {"workspace_id": str(row["id"]), "name": row["name"], "workspace_type": row["workspace_type"], "currency": row["default_currency"], "role": row["role"]}
+
+
+def create_workspace_for_user(user_id: uuid.UUID, name: str, workspace_type: str) -> dict[str, str]:
+    """Create a workspace and its owner membership atomically."""
+    workspace_id = uuid.uuid4()
+    with psycopg.connect(_database_url(), row_factory=dict_row) as connection:
+        with connection.transaction():
+            _set_user_context(connection, user_id)
+            connection.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_id),),
+            )
+            row = connection.execute(
+                """
+                INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
+                VALUES (%s, %s, %s, %s)
+                RETURNING id, name, workspace_type, default_currency
+                """,
+                (workspace_id, name, workspace_type, user_id),
+            ).fetchone()
+            connection.execute(
+                """
+                INSERT INTO workspace_members
+                    (workspace_id, user_id, role, status, joined_at)
+                VALUES (%s, %s, 'owner', 'active', now())
+                """,
+                (workspace_id, user_id),
+            )
+    return {
+        "workspace_id": str(row["id"]),
+        "name": row["name"],
+        "workspace_type": row["workspace_type"],
+        "currency": row["default_currency"],
+        "role": "owner",
+    }
