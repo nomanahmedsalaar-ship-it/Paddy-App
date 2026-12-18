@@ -50,6 +50,7 @@ The initial Flutter mobile workspace is in [`mobile/`](mobile/). It currently co
 - [Initial PostgreSQL migration](migrations/0001_core_schema.sql)
 - [Trader ledger migration](migrations/0002_trader_ledger.sql)
 - [Stock movement migration](migrations/0003_stock_movements.sql)
+- [Application session migration](migrations/0006_app_sessions.sql)
 
 ## Current repository status
 
