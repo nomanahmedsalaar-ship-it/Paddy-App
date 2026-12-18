@@ -6,15 +6,7 @@ This checklist is for a disposable Supabase staging project. It does not authori
 
 ## Repository baseline reviewed
 
-The repository currently contains these migration files:
-
-1. `0001_core_schema.sql`
-2. `0002_trader_ledger.sql`
-3. `0003_stock_movements.sql`
-
-**Blocking repository inconsistency:** `tests/test_database_migration.py` also attempts to read and apply `0004_audit_and_sync.sql` and `0005_sync_integrity.sql`, but those two files are not present at the reviewed branch. The test therefore cannot complete as written. The database architecture document describes features from those missing migrations, but that documentation does not substitute for the SQL files.
-
-The existing test covers workspace RLS, journal balancing, payment allocation limits, stock movement integrity, composite workspace foreign keys, and—through the missing migration references—device revocation, sync idempotency, and audit immutability. Those latter checks cannot run until the missing migrations are restored or the test is corrected.
+The repository contains all five migration files: `0001_core_schema.sql` through `0005_sync_integrity.sql`. The integration test applies all five and covers workspace RLS, journal balancing, payment allocation limits, stock movement integrity, composite workspace foreign keys, device revocation, sync idempotency, and audit immutability. An earlier file-lookup error incorrectly reported migrations 0004 and 0005 as missing; that report is superseded.
 
 ## Important constraints discovered
 
@@ -23,8 +15,20 @@ The existing test covers workspace RLS, journal balancing, payment allocation li
 - The test currently grants table privileges to `paddy_app_test` but does not yet prove the final production runtime role has no table ownership or `BYPASSRLS`. That must be a separate acceptance check.
 - Migrations use `pgcrypto`, PostgreSQL functions/triggers, row-level security, and a `security_invoker` view. Confirm extension availability/schema, function and view behavior, grants, and supported PostgreSQL version on the selected Supabase project.
 - RLS tenant context is read from `app.current_user_id` and `app.current_workspace_id` via `current_setting(..., TRUE)`. Context must be set transaction-locally by the trusted FastAPI backend after membership authorization. Never accept either setting directly from mobile/client input.
-- The current integration test changes tenant context within one transaction and checks some cross-workspace access. It does not yet prove context cannot leak across reused pooled connections. Add a pool-reuse test before production use.
+- The integration test now reuses the same physical connection across transactions and asserts the transaction-local workspace context is cleared before a different user/workspace request. CI run #107 passed this test against PostgreSQL 16.
 - Use a direct or session-mode database connection for migration administration where required. Do not run migration DDL through a transaction-mode pooler unless Supabase explicitly documents support for the exact operation. Test the FastAPI runtime connection mode separately.
+
+## Guarded GitHub Actions staging run
+
+A manual workflow is available at `.github/workflows/supabase-staging.yml`.
+
+Before dispatching it:
+- Add the Supabase staging connection string as the repository Actions secret `SUPABASE_STAGING_DATABASE_URL`. Never commit it or paste it into chat.
+- Use the direct database connection or a session-mode pooler connection; do not use a transaction-mode pooler for this migration test.
+- Confirm the target database is empty and disposable. The test creates schema objects and a role; it is not a repeatable migration runner for an already-migrated database.
+- In GitHub Actions, manually run **Supabase Staging Compatibility** and explicitly check the disposable-database confirmation input.
+
+The workflow fails before test execution if the secret is missing or the confirmation is not selected. Creating the workflow does not mean a hosted staging test has run.
 
 ## Staging execution sequence
 
