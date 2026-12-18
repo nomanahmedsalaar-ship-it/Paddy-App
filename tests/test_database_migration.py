@@ -134,30 +134,31 @@ def test_initial_migration_and_workspace_isolation() -> None:
             (cash_account, workspace_a, sales_account, workspace_a),
         )
         balanced_entry = uuid4()
-        conn.execute(
-            """
-            INSERT INTO journal_entries
-                (id, workspace_id, entry_number, description, status,
-                 posted_by, posted_at, client_mutation_id)
-            VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'posted',
-                    %s, now(), %s)
-            """,
-            (balanced_entry, workspace_a, user_a, uuid4()),
-        )
-        conn.execute(
-            """
-            INSERT INTO journal_lines
-                (workspace_id, journal_entry_id, line_number, account_id,
-                 currency, debit, credit)
-            VALUES
-                (%s, %s, 1, %s, 'PKR', 1000, 0),
-                (%s, %s, 2, %s, 'PKR', 0, 1000)
-            """,
-            (
-                workspace_a, balanced_entry, cash_account,
-                workspace_a, balanced_entry, sales_account,
-            ),
-        )
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     posted_by, posted_at, client_mutation_id)
+                VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'posted',
+                        %s, now(), %s)
+                """,
+                (balanced_entry, workspace_a, user_a, uuid4()),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES
+                    (%s, %s, 1, %s, 'PKR', 1000, 0),
+                    (%s, %s, 2, %s, 'PKR', 0, 1000)
+                """,
+                (
+                    workspace_a, balanced_entry, cash_account,
+                    workspace_a, balanced_entry, sales_account,
+                ),
+            )
 
         # An unbalanced posted entry is rejected at transaction commit.
         unbalanced_entry = uuid4()
@@ -207,14 +208,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """
                 INSERT INTO payment_allocations
                     (workspace_id, payment_id, trade_document_id, allocated_amount)
-                VALUES
-                    (%s, %s, %s, 60),
-                    (%s, %s, %s, 50)
+                VALUES (%s, %s, %s, 110)
                 """,
-                (
-                    workspace_a, payment_id, document_id,
-                    workspace_a, payment_id, document_id,
-                ),
+                (workspace_a, payment_id, document_id),
             )
 
         # Composite foreign keys must reject a cross-workspace relationship.
