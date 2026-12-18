@@ -282,3 +282,94 @@ def search_parties(
         {key: str(value) if key == "id" else value for key, value in row.items()}
         for row in rows
     ]
+
+
+
+def create_purchase_draft(
+    user_id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    party_id: uuid.UUID,
+    client_mutation_id: uuid.UUID,
+    lines: list[dict[str, object]],
+    notes: str | None = None,
+) -> dict[str, object]:
+    """Persist an idempotent purchase draft within an active workspace."""
+    document_id = uuid.uuid4()
+    document_number = f"PUR-{document_id.hex[:12].upper()}"
+    subtotal = sum(
+        (Decimal(str(line["quantity"])) * Decimal(str(line["rate"]))).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        for line in lines
+    )
+    with (
+        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        connection.transaction(),
+    ):
+        _set_user_context(connection, user_id)
+        connection.execute(
+            "SELECT set_config('app.current_workspace_id', %s, true)",
+            (str(workspace_id),),
+        )
+        existing = connection.execute(
+            """
+            SELECT id, document_number, subtotal, total_amount, status
+            FROM trade_documents
+            WHERE workspace_id = %s AND client_mutation_id = %s
+            """,
+            (workspace_id, client_mutation_id),
+        ).fetchone()
+        if existing:
+            return {
+                "purchase_id": str(existing["id"]),
+                "document_number": existing["document_number"],
+                "subtotal": str(existing["subtotal"]),
+                "total_amount": str(existing["total_amount"]),
+                "status": existing["status"],
+                "replayed": True,
+            }
+        document = connection.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 currency, subtotal, deductions, total_amount, status,
+                 notes, created_by, client_mutation_id)
+            SELECT %s, %s, 'purchase', %s, %s, w.default_currency,
+                   %s, 0, %s, 'draft', %s, %s, %s
+            FROM workspaces w
+            WHERE w.id = %s
+            RETURNING id, document_number, currency, subtotal, total_amount, status
+            """,
+            (
+                document_id, workspace_id, document_number, party_id,
+                subtotal, subtotal, notes, user_id, client_mutation_id, workspace_id,
+            ),
+        ).fetchone()
+        if document is None:
+            raise PermissionError("Workspace not found or access denied")
+        for index, line in enumerate(lines, start=1):
+            amount = (
+                Decimal(str(line["quantity"])) * Decimal(str(line["rate"]))
+            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            connection.execute(
+                """
+                INSERT INTO trade_document_lines
+                    (workspace_id, document_id, line_number, item_description,
+                     variety, quantity, unit_id, rate, rate_unit_id, line_amount)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    workspace_id, document_id, index, line["description"],
+                    line.get("variety"), line["quantity"], line["unit_id"],
+                    line["rate"], line["rate_unit_id"], amount,
+                ),
+            )
+    return {
+        "purchase_id": str(document["id"]),
+        "document_number": document["document_number"],
+        "currency": document["currency"],
+        "subtotal": str(document["subtotal"]),
+        "total_amount": str(document["total_amount"]),
+        "status": document["status"],
+        "replayed": False,
+    }
