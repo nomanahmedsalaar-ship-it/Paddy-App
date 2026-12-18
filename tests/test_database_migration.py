@@ -123,6 +123,37 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT user_id FROM app_sessions WHERE token_hash = %s",
                 (session_digest,),
             ).fetchall() == [(user_a,)]
+
+            # First-use onboarding can create a workspace and its owner
+            # membership without bypassing workspace RLS.
+            created_workspace = uuid4()
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(created_workspace),),
+            )
+            conn.execute(
+                """
+                INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
+                VALUES (%s, 'New trader workspace', 'trader', %s)
+                """,
+                (created_workspace, user_a),
+            )
+            conn.execute(
+                """
+                INSERT INTO workspace_members
+                    (workspace_id, user_id, role, status, joined_at)
+                VALUES (%s, %s, 'owner', 'active', now())
+                """,
+                (created_workspace, user_a),
+            )
+            assert conn.execute(
+                "SELECT name FROM workspaces WHERE id = %s",
+                (created_workspace,),
+            ).fetchone() == ("New trader workspace",)
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_a),),
+            )
             with (
                 pytest.raises(psycopg.errors.InsufficientPrivilege),
                 conn.transaction(),
