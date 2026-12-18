@@ -119,10 +119,25 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """,
                 (user_a, session_digest),
             )
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (session_digest.hex(),),
+            )
             assert conn.execute(
                 "SELECT user_id FROM app_sessions WHERE token_hash = %s",
                 (session_digest,),
             ).fetchall() == [(user_a,)]
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (hashlib.sha256(b"unrelated-token").hexdigest(),),
+            )
+            assert conn.execute(
+                "SELECT user_id FROM app_sessions"
+            ).fetchall() == []
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (session_digest.hex(),),
+            )
 
             # First-use onboarding can create a workspace and its owner
             # membership without bypassing workspace RLS.
