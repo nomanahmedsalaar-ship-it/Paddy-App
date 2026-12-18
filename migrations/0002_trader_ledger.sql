@@ -303,6 +303,52 @@ CREATE TABLE payment_allocations (
 CREATE INDEX ix_payment_allocations_document
     ON payment_allocations(workspace_id, trade_document_id);
 
+CREATE FUNCTION app_private.validate_payment_allocation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $
+DECLARE
+    payment_party UUID;
+    payment_direction TEXT;
+    payment_status TEXT;
+    document_party UUID;
+    document_type TEXT;
+    document_status TEXT;
+BEGIN
+    SELECT party_id, direction, status
+      INTO payment_party, payment_direction, payment_status
+    FROM payments
+    WHERE id = NEW.payment_id AND workspace_id = NEW.workspace_id;
+
+    SELECT party_id, document_type, status
+      INTO document_party, document_type, document_status
+    FROM trade_documents
+    WHERE id = NEW.trade_document_id AND workspace_id = NEW.workspace_id;
+
+    IF payment_party IS DISTINCT FROM document_party THEN
+        RAISE EXCEPTION 'Payment and trade document must belong to the same party'
+            USING ERRCODE = '23514';
+    END IF;
+
+    IF (payment_direction = 'received' AND document_type <> 'sale')
+       OR (payment_direction = 'paid' AND document_type <> 'purchase') THEN
+        RAISE EXCEPTION 'Payment direction does not match trade document type'
+            USING ERRCODE = '23514';
+    END IF;
+
+    IF payment_status = 'cancelled' OR document_status <> 'confirmed' THEN
+        RAISE EXCEPTION 'Only active payments can be allocated to confirmed documents'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER payment_allocation_party_and_document_check
+BEFORE INSERT OR UPDATE ON payment_allocations
+FOR EACH ROW EXECUTE FUNCTION app_private.validate_payment_allocation();
+
 CREATE FUNCTION app_private.assert_payment_allocations_within_amount()
 RETURNS TRIGGER
 LANGUAGE plpgsql
