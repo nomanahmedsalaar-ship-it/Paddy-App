@@ -183,7 +183,8 @@ def test_workspace_creation_creates_owner_membership(monkeypatch) -> None:
     assert calls == [(user_id, "My Paddy Business", "trader")]
 
 
-def test_workspace_creation_rejects_blank_name() -> None:
+def test_workspace_creation_rejects_blank_name(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: uuid4())
     response = client.post(
         "/workspaces",
         json={"name": "   ", "workspace_type": "farmer"},
@@ -192,7 +193,8 @@ def test_workspace_creation_rejects_blank_name() -> None:
     assert response.status_code == 422
 
 
-def test_workspace_creation_rejects_unknown_type() -> None:
+def test_workspace_creation_rejects_unknown_type(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: uuid4())
     response = client.post(
         "/workspaces",
         json={"name": "Business", "workspace_type": "fuel_station"},
