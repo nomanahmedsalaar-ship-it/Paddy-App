@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
+
 import psycopg
 import pytest
 
@@ -106,15 +107,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT set_config('app.current_workspace_id', %s, true)",
                 (str(workspace_a),),
             )
-            with pytest.raises(psycopg.errors.InsufficientPrivilege):
-                with conn.transaction():
-                    conn.execute(
-                        """
-                        INSERT INTO parties (workspace_id, party_type, display_name)
-                        VALUES (%s, 'buyer', 'Unauthorized')
-                        """,
-                        (workspace_b,),
-                    )
+            with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+                conn.execute(
+                    """
+                    INSERT INTO parties (workspace_id, party_type, display_name)
+                    VALUES (%s, 'buyer', 'Unauthorized')
+                    """,
+                    (workspace_b,),
+                )
 
         # Composite foreign keys must reject a cross-workspace relationship.
         with pytest.raises(psycopg.errors.ForeignKeyViolation):
