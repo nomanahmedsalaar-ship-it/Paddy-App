@@ -2,6 +2,7 @@
 
 # ruff: noqa: I001
 
+import hashlib
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -34,6 +35,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     sync_integrity_migration = (
         MIGRATION.parent / "0005_sync_integrity.sql"
     ).read_text(encoding="utf-8")
+    sessions_migration = (
+        MIGRATION.parent / "0006_app_sessions.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -41,6 +45,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(stock_migration, prepare=False)
         conn.execute(audit_sync_migration, prepare=False)
         conn.execute(sync_integrity_migration, prepare=False)
+        conn.execute(sessions_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -103,6 +108,78 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT id FROM users ORDER BY id"
             ).fetchall()
             assert visible_users == [(user_a,)]
+
+            # Session rows can be inserted/revoked only in the authenticated
+            # user context; lookup exposes only the non-replayable token digest.
+            session_digest = hashlib.sha256(b"test-session-token").digest()
+            conn.execute(
+                """
+                INSERT INTO app_sessions (user_id, token_hash, expires_at)
+                VALUES (%s, %s, now() + interval '1 day')
+                """,
+                (user_a, session_digest),
+            )
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (session_digest.hex(),),
+            )
+            assert conn.execute(
+                "SELECT user_id FROM app_sessions WHERE token_hash = %s",
+                (session_digest,),
+            ).fetchall() == [(user_a,)]
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (hashlib.sha256(b"unrelated-token").hexdigest(),),
+            )
+            assert conn.execute(
+                "SELECT user_id FROM app_sessions"
+            ).fetchall() == []
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (session_digest.hex(),),
+            )
+
+            # First-use onboarding can create a workspace and its owner
+            # membership without bypassing workspace RLS.
+            created_workspace = uuid4()
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(created_workspace),),
+            )
+            conn.execute(
+                """
+                INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
+                VALUES (%s, 'New trader workspace', 'trader', %s)
+                """,
+                (created_workspace, user_a),
+            )
+            conn.execute(
+                """
+                INSERT INTO workspace_members
+                    (workspace_id, user_id, role, status, joined_at)
+                VALUES (%s, %s, 'owner', 'active', now())
+                """,
+                (created_workspace, user_a),
+            )
+            assert conn.execute(
+                "SELECT name FROM workspaces WHERE id = %s",
+                (created_workspace,),
+            ).fetchone() == ("New trader workspace",)
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_a),),
+            )
+            with (
+                pytest.raises(psycopg.errors.InsufficientPrivilege),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    """
+                    INSERT INTO app_sessions (user_id, token_hash, expires_at)
+                    VALUES (%s, %s, now() + interval '1 day')
+                    """,
+                    (user_b, hashlib.sha256(b"other-session").digest()),
+                )
 
             visible = conn.execute(
                 "SELECT display_name FROM parties ORDER BY display_name"
