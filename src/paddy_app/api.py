@@ -1,6 +1,7 @@
 """HTTP application entry point and authenticated identity endpoints."""
 from __future__ import annotations
 
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -42,6 +43,27 @@ class WorkspaceCreateRequest(BaseModel):
         return cleaned
 
 
+class PurchaseQuoteLine(BaseModel):
+    description: str = Field(min_length=1, max_length=200)
+    variety: str | None = Field(default=None, max_length=120)
+    quantity: Decimal = Field(gt=0, max_digits=20, decimal_places=6)
+    unit_id: UUID
+    rate: Decimal = Field(ge=0, max_digits=20, decimal_places=6)
+    rate_unit_id: UUID
+
+    @field_validator("description")
+    @classmethod
+    def normalize_description(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Line description cannot be blank")
+        return cleaned
+
+
+class PurchaseQuoteRequest(BaseModel):
+    lines: list[PurchaseQuoteLine] = Field(min_length=1, max_length=100)
+
+
 class SessionResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -69,6 +91,50 @@ def current_user_id(
     if user_id is None:
         raise HTTPException(status_code=401, detail="Invalid or expired session")
     return user_id
+
+
+@app.post("/trades/purchases/quote", tags=["trading"])
+def quote_purchase(
+    payload: PurchaseQuoteRequest,
+    user_id: Annotated[UUID, Depends(current_user_id)],
+) -> dict:
+    """Calculate a purchase draft without persisting or confirming it.
+
+    Until workspace conversion lookup is implemented, quantity and rate must
+    use the same configured unit. This prevents silent maund/kg/bag conversion.
+    """
+    calculated_lines = []
+    subtotal = Decimal("0")
+    for line in payload.lines:
+        if line.unit_id != line.rate_unit_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Quantity and rate units must match until a workspace conversion is configured",
+            )
+        amount = (line.quantity * line.rate).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+        subtotal += amount
+        calculated_lines.append({
+            "description": line.description,
+            "variety": line.variety,
+            "quantity": str(line.quantity),
+            "unit_id": str(line.unit_id),
+            "rate": str(line.rate),
+            "rate_unit_id": str(line.rate_unit_id),
+            "line_amount": str(amount),
+        })
+    subtotal = subtotal.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return {
+        "status": "draft_quote",
+        "persisted": False,
+        "currency": "PKR",
+        "lines": calculated_lines,
+        "subtotal": str(subtotal),
+        "deductions": "0.00",
+        "total_amount": str(subtotal),
+        "confirmation_required": True,
+    }
 
 
 @app.get("/healthz", tags=["operations"])
