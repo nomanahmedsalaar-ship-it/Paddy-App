@@ -306,7 +306,7 @@ CREATE INDEX ix_payment_allocations_document
 CREATE FUNCTION app_private.validate_payment_allocation()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $
+AS $body$
 DECLARE
     payment_party UUID;
     payment_direction TEXT;
@@ -343,7 +343,7 @@ BEGIN
 
     RETURN NEW;
 END;
-$;
+$body$;
 
 CREATE TRIGGER payment_allocation_party_and_document_check
 BEFORE INSERT OR UPDATE ON payment_allocations
