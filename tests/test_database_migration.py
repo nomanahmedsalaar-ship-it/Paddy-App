@@ -144,6 +144,13 @@ def test_initial_migration_and_workspace_isolation() -> None:
             )
             # Deliberately omit app.current_workspace_id: request A's value
             # must have been cleared automatically at transaction end.
+            # Assert the setting itself was cleared, not merely that RLS
+            # happens to hide rows for this different user.
+            workspace_context = conn.execute(
+                "SELECT current_setting('app.current_workspace_id', true)"
+            ).fetchone()
+            assert workspace_context == (None,)
+
             leaked_context_rows = conn.execute(
                 "SELECT display_name FROM parties ORDER BY display_name"
             ).fetchall()
