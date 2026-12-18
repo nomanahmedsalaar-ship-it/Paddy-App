@@ -1,0 +1,49 @@
+# Paddy App — Digital Munshi
+
+Paddy App is an independent product for paddy traders, commission agents, farmers, and rice businesses. Its central idea is simple: **people should be able to run their paddy business by talking to a trusted digital munshi**, without needing to understand complicated software.
+
+The product is designed first for local users who currently rely on handwritten registers and may have limited confidence with smartphones or technology.
+
+## Product promise
+
+Keep the familiar business workflow. Make the records easier to create, check, protect, and understand.
+
+- Voice-first interaction in Sindhi, Urdu, and Roman Urdu.
+- A simple, register-like interface with large, clear actions.
+- Familiar paddy units and local trading terminology.
+- Transparent records, calculations, and user confirmation before consequential changes.
+- Offline-friendly operation for low-connectivity environments.
+- Web, Android, and iOS experience over the product roadmap.
+
+## Core capabilities
+
+- **Digital Munshi assistant:** understand natural spoken instructions, ask for missing details, read back entries, and explain business records in the user's language.
+- **Trading ledger:** purchases, sales, suppliers, buyers, customer accounts, payments, advances, credit, and balances.
+- **Paddy inventory:** stock by variety, location/godown, and transaction.
+- **Quality records:** variety, moisture, broken grain, dirt/foreign matter, colour, and other defects.
+- **Weight and local units:** maund, kilogram, bag/bora, and configurable local conversions.
+- **Business costs and reports:** expenses, transport, handling, daily summaries, outstanding balances, and profit calculations.
+- **Data portability:** backup, restore, and clear export/printable records.
+
+## Trust and safety principles
+
+1. Never silently create, alter, settle, or delete a financial transaction. Read it back and obtain confirmation.
+2. Show the underlying numbers and calculation breakdown; do not present unexplained AI-generated totals.
+3. Keep a visible transaction history and correction/audit trail.
+4. Preserve manual-register workflows during onboarding; do not force customers to abandon paper records.
+5. Clearly distinguish confirmed records from drafts, estimates, and AI suggestions.
+6. Protect each business's data with appropriate access controls and backups.
+7. Do not claim a feature is available until it is implemented and tested.
+
+## Documentation
+
+- [Product requirements](docs/PRODUCT_REQUIREMENTS.md)
+- [Development roadmap](ROADMAP.md)
+
+## Project status
+
+This repository is the product's planning and development home. The roadmap describes intended phases; it is not a claim that every listed feature is already implemented. Existing prototype functionality must be audited and tested before being marked production-ready.
+
+## Development approach
+
+Build with local traders and real workflows. Validate one complete purchase-to-payment-to-ledger journey before expanding into complex modules. Prioritize reliability, clarity, and trust over feature count.
