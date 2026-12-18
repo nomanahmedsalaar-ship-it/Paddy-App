@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-
 import psycopg
 import pytest
 
@@ -107,7 +106,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT set_config('app.current_workspace_id', %s, true)",
                 (str(workspace_a),),
             )
-            with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+            with (
+                pytest.raises(psycopg.errors.InsufficientPrivilege),
+                conn.transaction(),
+            ):
                 conn.execute(
                     """
                     INSERT INTO parties (workspace_id, party_type, display_name)
