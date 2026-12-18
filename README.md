@@ -42,10 +42,12 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 - [Development roadmap](ROADMAP.md)
 - [Farmer & agriculture workflows](docs/FARMER_AGRICULTURE_WORKFLOWS.md)
 - [Google sign-in, cloud data & sync architecture](docs/AUTH_CLOUD_DATA_ARCHITECTURE.md)
+- [Database architecture](docs/DATABASE_ARCHITECTURE.md)
+- [Initial PostgreSQL migration](migrations/0001_core_schema.sql)
 
 ## Current repository status
 
-The repository now has an independent Python package scaffold under `src/paddy_app/`, basic project configuration, and a starter test. The initial unrelated prototype files have been removed. Paddy App's actual trading, farmer, authentication, database, and user-interface features are **not implemented yet**. Documentation describes intended behavior, not shipped functionality.
+The repository has an independent Python package scaffold, an initial PostgreSQL migration for identity/workspaces/units/parties/farm records, and PostgreSQL CI integration tests for migration execution and workspace isolation. This is foundational database work only: Google OAuth, APIs, trading transactions, payments, inventory, voice assistant, sync service, and user interface are **not implemented yet**. A migration file is not a deployed database; apply it only through a controlled migration process.
 
 ## Development setup
 
