@@ -1,7 +1,5 @@
 """Integration tests for the initial PostgreSQL schema and workspace isolation."""
 
-from __future__ import annotations
-
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -22,9 +20,13 @@ MIGRATION = (
 def test_initial_migration_and_workspace_isolation() -> None:
     database_url = os.environ["DATABASE_URL"]
     migration_sql = MIGRATION.read_text(encoding="utf-8")
+    trader_migration = (
+        MIGRATION.parent / "0002_trader_ledger.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
+        conn.execute(trader_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
@@ -117,6 +119,103 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     """,
                     (workspace_b,),
                 )
+
+        # A posted journal entry must balance exactly in its currency.
+        cash_account, sales_account = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO ledger_accounts
+                (id, workspace_id, account_code, account_name,
+                 account_type, normal_balance)
+            VALUES
+                (%s, %s, '1000', 'Cash', 'asset', 'debit'),
+                (%s, %s, '4000', 'Sales', 'income', 'credit')
+            """,
+            (cash_account, workspace_a, sales_account, workspace_a),
+        )
+        balanced_entry = uuid4()
+        conn.execute(
+            """
+            INSERT INTO journal_entries
+                (id, workspace_id, entry_number, description, status,
+                 posted_by, posted_at, client_mutation_id)
+            VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'posted',
+                    %s, now(), %s)
+            """,
+            (balanced_entry, workspace_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO journal_lines
+                (workspace_id, journal_entry_id, line_number, account_id,
+                 currency, debit, credit)
+            VALUES
+                (%s, %s, 1, %s, 'PKR', 1000, 0),
+                (%s, %s, 2, %s, 'PKR', 0, 1000)
+            """,
+            (
+                workspace_a, balanced_entry, cash_account,
+                workspace_a, balanced_entry, sales_account,
+            ),
+        )
+
+        # An unbalanced posted entry is rejected at transaction commit.
+        unbalanced_entry = uuid4()
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     posted_by, posted_at, client_mutation_id)
+                VALUES (%s, %s, 'JE-2', 'Test unbalanced entry', 'posted',
+                        %s, now(), %s)
+                """,
+                (unbalanced_entry, workspace_a, user_a, uuid4()),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES (%s, %s, 1, %s, 'PKR', 500, 0)
+                """,
+                (workspace_a, unbalanced_entry, cash_account),
+            )
+
+        # Payment allocations may never exceed the payment's face value.
+        document_id, payment_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number,
+                 party_id, subtotal, deductions, total_amount, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-1', %s, 100, 0, 100, %s)
+            """,
+            (document_id, workspace_a, party_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction,
+                 amount, method, client_mutation_id)
+            VALUES (%s, %s, 'PAY-1', %s, 'received', 100, 'cash', %s)
+            """,
+            (payment_id, workspace_a, party_a, uuid4()),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO payment_allocations
+                    (workspace_id, payment_id, trade_document_id, allocated_amount)
+                VALUES
+                    (%s, %s, %s, 60),
+                    (%s, %s, %s, 50)
+                """,
+                (
+                    workspace_a, payment_id, document_id,
+                    workspace_a, payment_id, document_id,
+                ),
+            )
 
         # Composite foreign keys must reject a cross-workspace relationship.
         with pytest.raises(psycopg.errors.ForeignKeyViolation):
