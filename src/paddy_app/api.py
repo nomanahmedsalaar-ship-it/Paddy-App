@@ -1,7 +1,7 @@
 """HTTP application entry point and authenticated identity endpoints."""
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Literal
 from uuid import UUID
 
