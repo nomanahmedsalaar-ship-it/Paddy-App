@@ -45,18 +45,20 @@ def create_google_session(
         _set_user_context(connection, user_id)
         connection.execute(
             """
-            INSERT INTO users (id, display_name, preferred_locale)
-            VALUES (%s, %s, 'ur')
+            INSERT INTO users (id, preferred_locale)
+            VALUES (%s, 'ur')
             ON CONFLICT (id) DO NOTHING
             """,
-            (user_id, email),
+            (user_id,),
         )
         connection.execute(
             """
             INSERT INTO auth_identities
                 (user_id, provider, provider_subject, email, email_verified)
             VALUES (%s, 'google', %s, %s, TRUE)
-            ON CONFLICT (provider, provider_subject) DO NOTHING
+            ON CONFLICT (provider, provider_subject) DO UPDATE
+                SET email = EXCLUDED.email, email_verified = TRUE
+                WHERE auth_identities.user_id = EXCLUDED.user_id
             """,
             (user_id, subject, email),
         )
