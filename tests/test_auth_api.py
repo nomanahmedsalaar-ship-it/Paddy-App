@@ -268,3 +268,78 @@ def test_purchase_quote_rejects_implicit_unit_conversion(monkeypatch) -> None:
 
     assert response.status_code == 422
     assert "units must match" in response.json()["detail"]
+
+
+
+def test_party_creation_requires_authentication() -> None:
+    response = client.post(
+        f"/workspaces/{uuid4()}/parties",
+        json={"party_type": "farmer", "display_name": "Ali"},
+    )
+    assert response.status_code == 401
+
+
+def test_party_creation_normalizes_name_and_scopes_workspace(monkeypatch) -> None:
+    user_id = uuid4()
+    workspace_id = uuid4()
+    party_id = uuid4()
+    calls = []
+    expected = {
+        "id": str(party_id),
+        "party_type": "farmer",
+        "display_name": "Ali Ahmed",
+        "phone": "03001234567",
+        "address_text": None,
+        "notes": None,
+    }
+    monkeypatch.setattr(api, "get_session_user", lambda token: user_id)
+
+    def create(uid, wid, party_type, name, phone, address, notes):
+        calls.append((uid, wid, party_type, name, phone, address, notes))
+        return expected
+
+    monkeypatch.setattr(api, "create_party", create)
+    response = client.post(
+        f"/workspaces/{workspace_id}/parties",
+        headers={"Authorization": "Bearer valid-token"},
+        json={
+            "party_type": "farmer",
+            "display_name": "  Ali Ahmed  ",
+            "phone": "03001234567",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json() == expected
+    assert calls == [(user_id, workspace_id, "farmer", "Ali Ahmed", "03001234567", None, None)]
+
+
+def test_party_search_is_authenticated_and_workspace_scoped(monkeypatch) -> None:
+    user_id = uuid4()
+    workspace_id = uuid4()
+    calls = []
+    monkeypatch.setattr(api, "get_session_user", lambda token: user_id)
+    monkeypatch.setattr(
+        api,
+        "search_parties",
+        lambda uid, wid, query: calls.append((uid, wid, query)) or [],
+    )
+
+    response = client.get(
+        f"/workspaces/{workspace_id}/parties?query=  Ali  ",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"parties": []}
+    assert calls == [(user_id, workspace_id, "Ali")]
+
+
+def test_party_creation_rejects_blank_name(monkeypatch) -> None:
+    monkeypatch.setattr(api, "get_session_user", lambda token: uuid4())
+    response = client.post(
+        f"/workspaces/{uuid4()}/parties",
+        headers={"Authorization": "Bearer valid-token"},
+        json={"party_type": "buyer", "display_name": "   "},
+    )
+    assert response.status_code == 422
