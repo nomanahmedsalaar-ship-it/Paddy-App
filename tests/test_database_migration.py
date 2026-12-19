@@ -228,7 +228,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """
             ).fetchone()
             assert leaked[0] == leaked[1]
-            assert leaked[2:] == (None, None, None)
+            # PostgreSQL may represent an unset custom GUC as NULL or an
+            # empty string after a transaction-local setting is rolled back.
+            assert all(value in (None, "") for value in leaked[2:])
 
         # A second request context on the same connection must start clean.
         with conn.transaction():
