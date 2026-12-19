@@ -26,7 +26,7 @@ CREATE FUNCTION app_private.current_session_token_hash()
 RETURNS BYTEA
 LANGUAGE SQL STABLE
 SET search_path = pg_catalog, public, app_private
-AS $
+AS $$
     SELECT decode(
         NULLIF(current_setting('app.current_session_token_hash', TRUE), ''),
         'hex'
