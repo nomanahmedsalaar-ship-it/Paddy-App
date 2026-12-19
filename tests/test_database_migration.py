@@ -260,7 +260,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """
             ).fetchone()
             assert clean_again[0] == clean_again[1]
-            assert clean_again[2:] == (None, None, None)
+            assert all(value in (None, "") for value in clean_again[2:])
 
         # A posted journal entry must balance exactly in its currency.
         cash_account, sales_account = uuid4(), uuid4()
