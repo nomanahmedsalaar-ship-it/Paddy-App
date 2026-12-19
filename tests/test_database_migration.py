@@ -221,13 +221,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
         with conn.transaction():
             leaked = conn.execute(
                 """
-                SELECT current_user,
+                SELECT current_user, session_user,
                        current_setting('app.current_user_id', TRUE),
                        current_setting('app.current_workspace_id', TRUE),
                        current_setting('app.current_session_token_hash', TRUE)
                 """
             ).fetchone()
-            assert leaked == ("postgres", None, None, None)
+            assert leaked[0] == leaked[1]
+            assert leaked[2:] == (None, None, None)
 
         # A second request context on the same connection must start clean.
         with conn.transaction():
@@ -250,13 +251,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
         with conn.transaction():
             clean_again = conn.execute(
                 """
-                SELECT current_user,
+                SELECT current_user, session_user,
                        current_setting('app.current_user_id', TRUE),
                        current_setting('app.current_workspace_id', TRUE),
                        current_setting('app.current_session_token_hash', TRUE)
                 """
             ).fetchone()
-            assert clean_again == ("postgres", None, None, None)
+            assert clean_again[0] == clean_again[1]
+            assert clean_again[2:] == (None, None, None)
 
         # A posted journal entry must balance exactly in its currency.
         cash_account, sales_account = uuid4(), uuid4()
