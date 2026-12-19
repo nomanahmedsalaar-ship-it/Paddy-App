@@ -18,8 +18,38 @@ def _database_url() -> str:
     return value
 
 
+def _connect(**kwargs: object) -> psycopg.Connection:
+    """Open a connection only when its effective role cannot bypass tenant RLS."""
+    connection = psycopg.connect(_database_url(), connect_timeout=3, **kwargs)
+    try:
+        role = connection.execute(
+            """
+            SELECT r.rolsuper, r.rolbypassrls,
+                   EXISTS (
+                       SELECT 1
+                       FROM pg_class AS c
+                       JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                       WHERE c.relkind IN ('r', 'p')
+                         AND c.relrowsecurity
+                         AND c.relowner = r.oid
+                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                   ) AS owns_rls_tables
+            FROM pg_roles AS r
+            WHERE r.rolname = current_user
+            """
+        ).fetchone()
+        if role is None or any(role):
+            raise RuntimeError(
+                "DATABASE_URL must use a restricted, non-owner, non-BYPASSRLS role"
+            )
+    except Exception:
+        connection.close()
+        raise
+    return connection
+
+
 def check_database() -> None:
-    with psycopg.connect(_database_url(), connect_timeout=3) as connection:
+    with _connect() as connection:
         connection.execute("SELECT 1").fetchone()
 
 
@@ -39,7 +69,7 @@ def create_google_session(
     expires_at = datetime.now(UTC) + timedelta(days=7)
 
     with (
-        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        _connect(row_factory=dict_row) as connection,
         connection.transaction(),
     ):
         _set_user_context(connection, user_id)
@@ -92,7 +122,7 @@ def get_session_user(raw_token: str) -> uuid.UUID | None:
     """Resolve a non-expired, non-revoked opaque session token."""
     digest = hashlib.sha256(raw_token.encode("ascii")).digest()
     with (
-        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        _connect(row_factory=dict_row) as connection,
         connection.transaction(),
     ):
         connection.execute(
@@ -112,7 +142,7 @@ def get_session_user(raw_token: str) -> uuid.UUID | None:
 def revoke_session(raw_token: str, user_id: uuid.UUID) -> None:
     """Revoke only the caller's own session."""
     digest = hashlib.sha256(raw_token.encode("ascii")).digest()
-    with psycopg.connect(_database_url()) as connection, connection.transaction():
+    with _connect() as connection, connection.transaction():
         _set_user_context(connection, user_id)
         connection.execute(
             """
@@ -126,7 +156,7 @@ def revoke_session(raw_token: str, user_id: uuid.UUID) -> None:
 def list_user_workspaces(user_id: uuid.UUID) -> list[dict[str, str]]:
     """List active memberships only; fetch workspace data after selection."""
     with (
-        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        _connect(row_factory=dict_row) as connection,
         connection.transaction(),
     ):
         _set_user_context(connection, user_id)
@@ -149,7 +179,7 @@ def get_workspace_for_user(
 ) -> dict[str, str] | None:
     """Return workspace details only when active membership passes RLS."""
     with (
-        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        _connect(row_factory=dict_row) as connection,
         connection.transaction(),
     ):
         _set_user_context(connection, user_id)
@@ -183,7 +213,7 @@ def create_workspace_for_user(
     """Create a workspace and its owner membership atomically."""
     workspace_id = uuid.uuid4()
     with (
-        psycopg.connect(_database_url(), row_factory=dict_row) as connection,
+        _connect(row_factory=dict_row) as connection,
         connection.transaction(),
     ):
         _set_user_context(connection, user_id)
