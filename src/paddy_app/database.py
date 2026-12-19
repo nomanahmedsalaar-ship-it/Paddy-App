@@ -24,16 +24,23 @@ def _connect(**kwargs: object) -> psycopg.Connection:
     try:
         role = connection.execute(
             """
-            SELECT r.rolsuper, r.rolbypassrls,
-                   EXISTS (
-                       SELECT 1
-                       FROM pg_class AS c
-                       JOIN pg_namespace AS n ON n.oid = c.relnamespace
-                       WHERE c.relkind IN ('r', 'p')
-                         AND c.relrowsecurity
-                         AND c.relowner = r.oid
-                         AND n.nspname NOT IN ('pg_catalog', 'information_schema')
-                   ) AS owns_rls_tables
+            SELECT
+                r.rolsuper OR EXISTS (
+                    SELECT 1
+                    FROM pg_roles AS elevated
+                    WHERE (elevated.rolsuper OR elevated.rolbypassrls)
+                      AND pg_has_role(r.oid, elevated.oid, 'MEMBER')
+                ) AS can_bypass_rls,
+                EXISTS (
+                    SELECT 1
+                    FROM pg_class AS c
+                    JOIN pg_namespace AS n ON n.oid = c.relnamespace
+                    WHERE c.relkind IN ('r', 'p')
+                      AND c.relrowsecurity
+                      AND pg_has_role(r.oid, c.relowner, 'MEMBER')
+                      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+                ) AS can_assume_rls_table_owner,
+                r.rolbypassrls AS has_bypassrls_attribute
             FROM pg_roles AS r
             WHERE r.rolname = current_user
             """
