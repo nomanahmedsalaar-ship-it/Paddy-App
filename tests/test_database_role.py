@@ -21,7 +21,7 @@ class FakeConnection:
     def execute(self, query):
         assert "rolsuper" in query
         assert "rolbypassrls" in query
-        assert "owns_rls_tables" in query
+        assert "can_assume_rls_table_owner" in query
         return FakeResult(self.role)
 
     def close(self):
@@ -31,7 +31,9 @@ class FakeConnection:
 def test_connect_accepts_restricted_non_owner_role(monkeypatch) -> None:
     connection = FakeConnection((False, False, False))
     monkeypatch.setattr(database, "_database_url", lambda: "postgresql://test")
-    monkeypatch.setattr(database.psycopg, "connect", lambda *args, **kwargs: connection)
+    monkeypatch.setattr(
+        database.psycopg, "connect", lambda *args, **kwargs: connection
+    )
 
     assert database._connect() is connection
     assert connection.closed is False
