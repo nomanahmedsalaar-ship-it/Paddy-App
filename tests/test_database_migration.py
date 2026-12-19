@@ -34,6 +34,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     sync_integrity_migration = (
         MIGRATION.parent / "0005_sync_integrity.sql"
     ).read_text(encoding="utf-8")
+    function_search_path_migration = (
+        MIGRATION.parent / "0006_function_search_path.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -41,6 +44,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(stock_migration, prepare=False)
         conn.execute(audit_sync_migration, prepare=False)
         conn.execute(sync_integrity_migration, prepare=False)
+        conn.execute(function_search_path_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
