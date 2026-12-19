@@ -216,6 +216,48 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     (workspace_b,),
                 )
 
+        # Reuse this exact physical connection after the transaction. All three
+        # transaction-local security settings and SET LOCAL ROLE must be gone.
+        with conn.transaction():
+            leaked = conn.execute(
+                """
+                SELECT current_user,
+                       current_setting('app.current_user_id', TRUE),
+                       current_setting('app.current_workspace_id', TRUE),
+                       current_setting('app.current_session_token_hash', TRUE)
+                """
+            ).fetchone()
+            assert leaked == ("postgres", None, None, None)
+
+        # A second request context on the same connection must start clean.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(user_b),),
+            )
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_b),),
+            )
+            conn.execute(
+                "SELECT set_config('app.current_session_token_hash', %s, true)",
+                (hashlib.sha256(b"second-request-token").hexdigest(),),
+            )
+            assert conn.execute(
+                "SELECT id FROM users ORDER BY id"
+            ).fetchall() == [(user_b,)]
+        with conn.transaction():
+            clean_again = conn.execute(
+                """
+                SELECT current_user,
+                       current_setting('app.current_user_id', TRUE),
+                       current_setting('app.current_workspace_id', TRUE),
+                       current_setting('app.current_session_token_hash', TRUE)
+                """
+            ).fetchone()
+            assert clean_again == ("postgres", None, None, None)
+
         # A posted journal entry must balance exactly in its currency.
         cash_account, sales_account = uuid4(), uuid4()
         conn.execute(
