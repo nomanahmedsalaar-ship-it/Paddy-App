@@ -42,6 +42,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(audit_sync_migration, prepare=False)
         conn.execute(sync_integrity_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
+        # Supabase does not let the postgres login SET ROLE to a role
+        # unless it has explicit membership, even when it created the role.
+        conn.execute("GRANT paddy_app_test TO CURRENT_USER")
         conn.execute(
             "GRANT USAGE ON SCHEMA public, app_private TO paddy_app_test"
         )
