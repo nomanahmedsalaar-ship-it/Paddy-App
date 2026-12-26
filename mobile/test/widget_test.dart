@@ -9,6 +9,8 @@ import 'package:paddy_app/data/purchase_repository.dart';
 import 'package:paddy_app/data/party_repository.dart';
 import 'package:paddy_app/data/sale_repository.dart';
 import 'package:paddy_app/data/payment_repository.dart';
+import 'package:paddy_app/data/sale_record.dart';
+import 'package:paddy_app/data/stock_summary.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
@@ -222,6 +224,49 @@ void main() {
     expect(await saleRepository.listSales(), isEmpty);
     expect(await partyRepository.listEntries(supplierId), isEmpty);
     expect(await partyRepository.getBalancePaisa(supplierId), 0);
+  });
+
+  test('stock summary subtracts sales from purchases without mixing units', () {
+    final summary = StockSummaryLine.calculate(
+      purchases: [
+        PurchaseRecord(
+          supplier: 'Supplier',
+          variety: 'IRRI-6',
+          quantity: '10',
+          unit: 'Maund',
+          rate: '2500',
+          totalPaisa: 2500000,
+          createdAt: '2026-12-26T00:00:00Z',
+        ),
+        PurchaseRecord(
+          supplier: 'Supplier',
+          variety: 'IRRI-6',
+          quantity: '500',
+          unit: 'Kg',
+          rate: '100',
+          totalPaisa: 5000000,
+          createdAt: '2026-12-26T00:00:00Z',
+        ),
+      ],
+      sales: [
+        SaleRecord(
+          buyer: 'Buyer',
+          partyId: 1,
+          variety: 'IRRI-6',
+          quantity: '2.5',
+          unit: 'Maund',
+          rate: '3000',
+          totalPaisa: 750000,
+          createdAt: '2026-12-26T00:00:00Z',
+        ),
+      ],
+    );
+
+    expect(summary, hasLength(2));
+    final maund = summary.singleWhere((line) => line.unit == 'Maund');
+    final kg = summary.singleWhere((line) => line.unit == 'Kg');
+    expect(maund.availableMilli, 7500);
+    expect(kg.availableMilli, 500000);
   });
 
   test('customer receipt reduces receivable balance atomically', () async {
