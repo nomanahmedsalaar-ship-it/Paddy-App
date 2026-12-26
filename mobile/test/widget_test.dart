@@ -619,6 +619,33 @@ void main() {
     expect(await farmerRepository.listFarmIncome(otherSeasonId), isEmpty);
   });
 
+  test('yield per hectare uses the field area unit accurately', () async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(name: 'Hectare Test');
+    final fieldId = await farmerRepository.addField(
+      name: 'Hectare Field',
+      area: '2.5',
+      areaUnit: 'Hectare',
+      landStatus: 'Owned',
+    );
+    final seasonId = await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+    await farmerRepository.addHarvest(
+      seasonId: seasonId,
+      quantity: '25.5',
+      unit: 'Maund',
+    );
+
+    final summary = await farmerRepository.getSeasonYieldSummary(seasonId);
+    expect(summary.areaUnit, 'Hectare');
+    expect(summary.areaMilli, 2500);
+    expect(summary.lines.single.unit, 'Maund');
+    expect(summary.lines.single.yieldPerAreaMilli, 10200);
+  });
+
   testWidgets('farmer workspace opens its real local register', (tester) async {
     final farmerRepository = FarmerRepository(partyRepository.database);
     await tester.pumpWidget(PaddyApp(
