@@ -12,6 +12,7 @@ import 'package:paddy_app/data/payment_repository.dart';
 import 'package:paddy_app/data/sale_record.dart';
 import 'package:paddy_app/data/stock_summary.dart';
 import 'package:paddy_app/data/stock_movement_repository.dart';
+import 'package:paddy_app/data/farmer_repository.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
@@ -403,4 +404,55 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hassan Rice'), findsOneWidget);
   });
+  test('farmer profile, fields and crop seasons persist locally', () async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(
+      name: 'Abdul Rahman',
+      phone: '03001234567',
+      village: 'Daur',
+    );
+    final fieldId = await farmerRepository.addField(
+      name: 'Khet Number 1',
+      area: '12.500',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+      location: 'Gaon ke paas',
+    );
+    await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      variety: 'IRRI-6',
+      season: 'Kharif 2027',
+      sowingDate: '2027-06-15',
+    );
+
+    final profile = await farmerRepository.getProfile();
+    final fields = await farmerRepository.listFields();
+    final seasons = await farmerRepository.listSeasons();
+    expect(profile?.name, 'Abdul Rahman');
+    expect(profile?.village, 'Daur');
+    expect(fields, hasLength(1));
+    expect(fields.single.areaMilli, 12500);
+    expect(fields.single.areaUnit, 'Acre');
+    expect(seasons, hasLength(1));
+    expect(seasons.single.fieldId, fieldId);
+    expect(seasons.single.crop, 'Chawal');
+    expect(seasons.single.variety, 'IRRI-6');
+  });
+
+  testWidgets('farmer workspace opens its real local register', (tester) async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await tester.pumpWidget(PaddyApp(
+      purchaseRepository: repository,
+      partyRepository: partyRepository,
+      farmerRepository: farmerRepository,
+    ));
+    await tester.tap(find.text('Zaraat / Farmer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Farmer profile abhi nahi bana'), findsOneWidget);
+    expect(find.text('Zameen / Khet'), findsOneWidget);
+    expect(find.text('Fasal seasons'), findsOneWidget);
+    expect(find.text('Naya khet'), findsOneWidget);
+  });
+
 }
