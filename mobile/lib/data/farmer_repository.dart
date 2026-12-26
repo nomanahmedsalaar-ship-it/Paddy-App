@@ -369,6 +369,43 @@ class FarmerRepository {
     );
   }
 
+  Future<FarmSeasonYieldSummary> getSeasonYieldSummary(
+    int seasonId,
+  ) async {
+    final db = await _database.database;
+    final seasonRows = await db.rawQuery(
+      'SELECT f.area_milli, f.area_unit '
+      'FROM crop_seasons s '
+      'JOIN farm_fields f ON f.id = s.field_id '
+      'WHERE s.id = ? LIMIT 1',
+      [seasonId],
+    );
+    if (seasonRows.isEmpty) {
+      throw ArgumentError('Crop season does not exist.');
+    }
+    final areaMilli = seasonRows.first['area_milli'] as int;
+    final areaUnit = seasonRows.first['area_unit'] as String;
+    final rows = await db.rawQuery(
+      'SELECT unit, SUM(quantity_milli) AS total_quantity '
+      'FROM farm_harvests WHERE season_id = ? '
+      'GROUP BY unit ORDER BY unit',
+      [seasonId],
+    );
+    final lines = rows.map((row) {
+      final total = (row['total_quantity'] as int?) ?? 0;
+      return FarmSeasonYieldLine(
+        unit: row['unit'] as String,
+        totalQuantityMilli: total,
+        yieldPerAreaMilli: (total * 1000) ~/ areaMilli,
+      );
+    }).toList(growable: false);
+    return FarmSeasonYieldSummary(
+      areaMilli: areaMilli,
+      areaUnit: areaUnit,
+      lines: lines,
+    );
+  }
+
   bool _isOptionalDate(String value) {
     final input = value.trim();
     if (input.isEmpty) return true;
