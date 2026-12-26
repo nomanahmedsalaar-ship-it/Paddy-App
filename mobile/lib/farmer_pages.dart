@@ -257,7 +257,8 @@ class _FarmerWorkspacePageState extends State<FarmerWorkspacePage> {
                   const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Abhi koi fasal season record nahi hua.')))
                 else
                   ...data.seasons.map((season) {
-                    final field = data.fields.where((f) => f.id == season.fieldId).firstOrNull;
+                    final matches = data.fields.where((f) => f.id == season.fieldId).toList();
+                    final field = matches.isEmpty ? null : matches.first;
                     return Card(
                       child: ListTile(
                         leading: const Icon(Icons.grass),
