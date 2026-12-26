@@ -46,6 +46,13 @@ void main() {
       rate: '2500',
     );
 
+    await repository.close();
+    repository = PurchaseRepository(
+      LocalDatabase(
+        factory: databaseFactoryFfi,
+        databasePath: '${testDirectory.path}/paddy_test.db',
+      ),
+    );
     final records = await repository.listPurchases();
     expect(records, hasLength(1));
     expect(records.single.supplier, 'Ali');
