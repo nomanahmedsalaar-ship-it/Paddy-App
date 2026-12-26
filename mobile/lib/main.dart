@@ -47,7 +47,6 @@ class PaddyApp extends StatelessWidget {
     required this.paymentRepository,
     required this.stockMovementRepository,
     required this.farmerRepository,
-    required this.farmerRepository,
   });
 
   final PurchaseRepository purchaseRepository;
@@ -55,7 +54,6 @@ class PaddyApp extends StatelessWidget {
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
   final StockMovementRepository stockMovementRepository;
-  final FarmerRepository farmerRepository;
   final FarmerRepository farmerRepository;
 
   @override
@@ -86,6 +84,7 @@ class WorkspacePage extends StatelessWidget {
     required this.saleRepository,
     required this.paymentRepository,
     required this.stockMovementRepository,
+    required this.farmerRepository,
   });
 
   final PurchaseRepository purchaseRepository;
@@ -93,6 +92,7 @@ class WorkspacePage extends StatelessWidget {
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
   final StockMovementRepository stockMovementRepository;
+  final FarmerRepository farmerRepository;
 
   @override
   Widget build(BuildContext context) => Scaffold(
