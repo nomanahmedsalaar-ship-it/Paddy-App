@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 
 import 'party_record.dart';
 import 'purchase_record.dart';
+import 'sale_record.dart';
 
 class LocalDatabase {
   LocalDatabase({DatabaseFactory? factory, String? databasePath})
@@ -29,18 +30,18 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
           await _createPurchaseTable(db);
           await _createPartyTables(db);
+          await _createSalesTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) {
-            await _createPartyTables(db);
-          }
+          if (oldVersion < 2) await _createPartyTables(db);
+          if (oldVersion < 3) await _createSalesTable(db);
         },
       ),
     );
@@ -89,6 +90,25 @@ class LocalDatabase {
     await db.execute(
       'CREATE INDEX party_ledger_party_created_idx ON party_ledger_entries(party_id, created_at)',
     );
+  }
+
+  Future<void> _createSalesTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE sales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        buyer TEXT NOT NULL,
+        party_id INTEGER NOT NULL,
+        variety TEXT NOT NULL,
+        quantity TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        rate TEXT NOT NULL,
+        total_paisa INTEGER NOT NULL CHECK(total_paisa > 0),
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(party_id) REFERENCES parties(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute('CREATE INDEX sales_created_at_idx ON sales(created_at)');
+    await db.execute('CREATE INDEX sales_party_id_idx ON sales(party_id)');
   }
 
   Future<int> insertPurchase(PurchaseRecord record) async {
@@ -143,6 +163,47 @@ class LocalDatabase {
       [partyId],
     );
     return (result.first['balance'] as int?) ?? 0;
+  }
+
+  Future<List<SaleRecord>> getSales() async {
+    final db = await database;
+    final rows = await db.query('sales', orderBy: 'id DESC');
+    return rows.map(SaleRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> insertSaleWithReceivable(SaleRecord sale) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final parties = await txn.query(
+        'parties',
+        columns: ['category'],
+        where: 'id = ?',
+        whereArgs: [sale.partyId],
+        limit: 1,
+      );
+      if (parties.isEmpty ||
+          !['Customer', 'Both'].contains(parties.first['category'])) {
+        throw ArgumentError('Sale buyer must be a customer or Both party.');
+      }
+      final saleValues = sale.toMap()..remove('id');
+      final saleId = await txn.insert(
+        'sales',
+        saleValues,
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+      await txn.insert(
+        'party_ledger_entries',
+        {
+          'party_id': sale.partyId,
+          'description': 'Sale #$saleId — ${sale.variety}',
+          'amount_paisa': sale.totalPaisa,
+          'balance_delta_paisa': sale.totalPaisa,
+          'created_at': sale.createdAt,
+        },
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+      return saleId;
+    });
   }
 
   Future<void> close() async {
