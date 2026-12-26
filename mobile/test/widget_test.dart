@@ -6,22 +6,24 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:paddy_app/data/local_database.dart';
 import 'package:paddy_app/data/purchase_record.dart';
 import 'package:paddy_app/data/purchase_repository.dart';
+import 'package:paddy_app/data/party_repository.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
 late PurchaseRepository repository;
+late PartyRepository partyRepository;
 
 void main() {
   setUpAll(sqfliteFfiInit);
 
   setUp(() async {
     testDirectory = await Directory.systemTemp.createTemp('paddy_app_test_');
-    repository = PurchaseRepository(
-      LocalDatabase(
-        factory: databaseFactoryFfi,
-        databasePath: '${testDirectory.path}/paddy_test.db',
-      ),
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '${testDirectory.path}/paddy_test.db',
     );
+    repository = PurchaseRepository(database);
+    partyRepository = PartyRepository(database);
   });
 
   tearDown(() async {
@@ -61,7 +63,7 @@ void main() {
   });
 
   testWidgets('shows trader and farmer workspaces', (tester) async {
-    await tester.pumpWidget(PaddyApp(purchaseRepository: repository));
+    await tester.pumpWidget(PaddyApp(purchaseRepository: repository, partyRepository: partyRepository));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
     expect(find.text('Zaraat / Farmer'), findsOneWidget);
   });
@@ -134,5 +136,52 @@ void main() {
 
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
     expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
+  });
+
+  test('party khata stores entries and calculates the running balance', () async {
+    final partyId = await partyRepository.addParty(
+      name: 'Ahmed Traders',
+      phone: '03001234567',
+      category: 'Customer',
+    );
+    await partyRepository.addLedgerEntry(
+      partyId: partyId,
+      description: 'Udhar diya',
+      amount: '1200.50',
+      partyOwesUs: true,
+    );
+    await partyRepository.addLedgerEntry(
+      partyId: partyId,
+      description: 'Payment mili',
+      amount: '200.25',
+      partyOwesUs: false,
+    );
+
+    final parties = await partyRepository.listParties();
+    final entries = await partyRepository.listEntries(partyId);
+    expect(parties, hasLength(1));
+    expect(parties.single.name, 'Ahmed Traders');
+    expect(entries, hasLength(2));
+    expect(await partyRepository.getBalancePaisa(partyId), 100025);
+  });
+
+  testWidgets('trader can open the party register and add a party', (tester) async {
+    await tester.pumpWidget(PaddyApp(
+      purchaseRepository: repository,
+      partyRepository: partyRepository,
+    ));
+    await tester.tap(find.text('Tijarat / Trader'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Khata'));
+    await tester.pumpAndSettle();
+    expect(find.text('Party register / Khata'), findsOneWidget);
+
+    await tester.tap(find.text('Naya party'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Hassan Rice');
+    await tester.tap(find.text('Party save karein'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hassan Rice'), findsOneWidget);
   });
 }
