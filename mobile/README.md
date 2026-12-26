@@ -28,7 +28,7 @@ The current development build includes:
 
 This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, sales, dedicated payment/receipt workflows, stock, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
 
-The app interface uses Urdu/Roman Urdu and English wording. Sindhi language and voice support are not in scope.
+The app interface supports Urdu, Roman Urdu, and English wording.
 
 ## Automated quality checks
 
