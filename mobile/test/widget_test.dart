@@ -619,6 +619,30 @@ void main() {
     expect(await farmerRepository.listFarmIncome(otherSeasonId), isEmpty);
   });
 
+  test('per-area yield rounds to three decimals instead of truncating', () async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(name: 'Yield Rounding Test');
+    final fieldId = await farmerRepository.addField(
+      name: 'Three Acre Field',
+      area: '3',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+    );
+    final seasonId = await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+    await farmerRepository.addHarvest(
+      seasonId: seasonId,
+      quantity: '2',
+      unit: 'Maund',
+    );
+
+    final summary = await farmerRepository.getSeasonYieldSummary(seasonId);
+    expect(summary.lines.single.yieldPerAreaMilli, 667);
+  });
+
   test('yield per hectare uses the field area unit accurately', () async {
     final farmerRepository = FarmerRepository(partyRepository.database);
     await farmerRepository.saveProfile(name: 'Hectare Test');
