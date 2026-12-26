@@ -61,15 +61,9 @@ class PartyRepository {
     if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) return null;
     final parts = input.split('.');
     final rupees = int.tryParse(parts[0]);
-    final paisa = int.tryParse((parts.length == 2 ? parts[1] : '').padRight(2, '0'));
-    if (rupees == null || paisa == null) return null;
-    return rupees * 100 + paisa;
-  }
-}
-).hasMatch(input)) return null;
-    final parts = input.split('.');
-    final rupees = int.tryParse(parts[0]);
-    final paisa = int.tryParse((parts.length == 2 ? parts[1] : '').padRight(2, '0'));
+    final paisa = int.tryParse(
+      (parts.length == 2 ? parts[1] : '').padRight(2, '0'),
+    );
     if (rupees == null || paisa == null) return null;
     return rupees * 100 + paisa;
   }
