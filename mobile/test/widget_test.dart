@@ -11,6 +11,7 @@ import 'package:paddy_app/data/sale_repository.dart';
 import 'package:paddy_app/data/payment_repository.dart';
 import 'package:paddy_app/data/sale_record.dart';
 import 'package:paddy_app/data/stock_summary.dart';
+import 'package:paddy_app/data/stock_movement_repository.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
@@ -18,6 +19,7 @@ late PurchaseRepository repository;
 late PartyRepository partyRepository;
 late SaleRepository saleRepository;
 late PaymentRepository paymentRepository;
+late StockMovementRepository stockMovementRepository;
 
 void main() {
   setUpAll(sqfliteFfiInit);
@@ -32,6 +34,7 @@ void main() {
     partyRepository = PartyRepository(database);
     saleRepository = SaleRepository(database);
     paymentRepository = PaymentRepository(database);
+    stockMovementRepository = StockMovementRepository(database);
   });
 
   tearDown(() async {
@@ -267,6 +270,43 @@ void main() {
     final kg = summary.singleWhere((line) => line.unit == 'Kg');
     expect(maund.availableMilli, 7500);
     expect(kg.availableMilli, 500000);
+  });
+
+  test('opening stock and adjustments are persisted and affect balance', () async {
+    await stockMovementRepository.addMovement(
+      variety: 'IRRI-6',
+      unit: 'Maund',
+      movementType: 'Opening',
+      quantity: '20',
+      reason: 'Purana godown stock',
+    );
+    await stockMovementRepository.addMovement(
+      variety: 'IRRI-6',
+      unit: 'Maund',
+      movementType: 'Increase',
+      quantity: '2.5',
+      reason: 'Stock count correction',
+    );
+    await stockMovementRepository.addMovement(
+      variety: 'IRRI-6',
+      unit: 'Maund',
+      movementType: 'Decrease',
+      quantity: '1',
+      reason: 'Damage / shortage',
+    );
+
+    final movements = await stockMovementRepository.listMovements();
+    expect(movements, hasLength(3));
+    expect(movements.first.reason, 'Damage / shortage');
+    final summary = StockSummaryLine.calculate(
+      purchases: [],
+      sales: [],
+      movements: movements,
+    );
+    expect(summary.single.openingMilli, 20000);
+    expect(summary.single.adjustmentMilli, 1500);
+    expect(summary.single.availableMilli, 21500);
+    expect(formatStockQuantity(-500), '-0.5');
   });
 
   test('customer receipt reduces receivable balance atomically', () async {
