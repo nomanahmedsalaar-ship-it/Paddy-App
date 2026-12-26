@@ -7,11 +7,13 @@ import 'package:paddy_app/data/local_database.dart';
 import 'package:paddy_app/data/purchase_record.dart';
 import 'package:paddy_app/data/purchase_repository.dart';
 import 'package:paddy_app/data/party_repository.dart';
+import 'package:paddy_app/data/sale_repository.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
 late PurchaseRepository repository;
 late PartyRepository partyRepository;
+late SaleRepository saleRepository;
 
 void main() {
   setUpAll(sqfliteFfiInit);
@@ -24,6 +26,7 @@ void main() {
     );
     repository = PurchaseRepository(database);
     partyRepository = PartyRepository(database);
+    saleRepository = SaleRepository(database);
   });
 
   tearDown(() async {
@@ -167,6 +170,52 @@ void main() {
     expect(parties.single.name, 'Ahmed Traders');
     expect(entries, hasLength(2));
     expect(await partyRepository.getBalancePaisa(partyId), 100025);
+  });
+
+  test('sale saves atomically and adds customer receivable to Khata', () async {
+    final customerId = await partyRepository.addParty(
+      name: 'Buyer Traders',
+      category: 'Customer',
+    );
+    final saleId = await saleRepository.saveSale(
+      partyId: customerId,
+      buyer: 'Buyer Traders',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500.50',
+    );
+
+    final sales = await saleRepository.listSales();
+    final entries = await partyRepository.listEntries(customerId);
+    expect(saleId, greaterThan(0));
+    expect(sales, hasLength(1));
+    expect(sales.single.totalPaisa, 2500500);
+    expect(entries, hasLength(1));
+    expect(entries.single.balanceDeltaPaisa, 2500500);
+    expect(await partyRepository.getBalancePaisa(customerId), 2500500);
+  });
+
+  test('sale rejects supplier and leaves both sale and ledger unchanged', () async {
+    final supplierId = await partyRepository.addParty(
+      name: 'Supplier Only',
+      category: 'Supplier',
+    );
+
+    await expectLater(
+      saleRepository.saveSale(
+        partyId: supplierId,
+        buyer: 'Supplier Only',
+        variety: 'IRRI-6',
+        quantity: '2',
+        unit: 'Maund',
+        rate: '3000',
+      ),
+      throwsArgumentError,
+    );
+    expect(await saleRepository.listSales(), isEmpty);
+    expect(await partyRepository.listEntries(supplierId), isEmpty);
+    expect(await partyRepository.getBalancePaisa(supplierId), 0);
   });
 
   testWidgets('trader can open the party register and add a party', (tester) async {
