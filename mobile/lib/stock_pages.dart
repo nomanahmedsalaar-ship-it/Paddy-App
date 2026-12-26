@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'data/purchase_record.dart';
 import 'data/purchase_repository.dart';
+import 'data/sale_record.dart';
 import 'data/sale_repository.dart';
 import 'data/stock_summary.dart';
 
@@ -86,13 +88,11 @@ class StockPage extends StatelessWidget {
       );
 
   Future<List<StockSummaryLine>> _load() async {
-    final results = await Future.wait([
-      purchaseRepository.listPurchases(),
-      saleRepository.listSales(),
-    ]);
+    final purchases = await purchaseRepository.listPurchases();
+    final sales = await saleRepository.listSales();
     return StockSummaryLine.calculate(
-      purchases: results[0] as List,
-      sales: results[1] as List,
+      purchases: purchases,
+      sales: sales,
     );
   }
 }
