@@ -117,7 +117,7 @@ class _StockMovementEntryPageState extends State<StockMovementEntryPage> {
                   if (_required(value) != null) return _required(value);
                   final parsed = double.tryParse(value!.trim());
                   if (parsed == null || !parsed.isFinite || parsed <= 0 ||
-                      !RegExp(r'^\d+(?:\.\d{1,3})?).hasMatch(value.trim())) {
+                      !RegExp(r'^\d+(?:\.\d{1,3})?$').hasMatch(value.trim())) {
                     return 'Sahi positive quantity likhein';
                   }
                   return null;
