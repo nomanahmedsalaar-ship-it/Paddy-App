@@ -4,7 +4,7 @@ import 'data/local_database.dart';
 import 'data/purchase_record.dart';
 import 'data/purchase_repository.dart';
 
-void main() => runApp(const PaddyApp());
+void main() => runApp(PaddyApp());
 
 class PaddyApp extends StatelessWidget {
   PaddyApp({super.key, PurchaseRepository? purchaseRepository})
