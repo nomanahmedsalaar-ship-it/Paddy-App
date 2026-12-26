@@ -588,6 +588,10 @@ void main() {
     expect(summary.expensePaisa, 150025);
     expect(summary.incomePaisa, 12500075);
     expect(summary.netPaisa, 12350050);
+    expect(summary.areaUnit, 'Acre');
+    expect(summary.incomePerAreaPaisa, 2500015);
+    expect(summary.expensePerAreaPaisa, 30005);
+    expect(summary.netPerAreaPaisa, 2470010);
 
     await expectLater(
       farmerRepository.addHarvest(
@@ -726,6 +730,8 @@ void main() {
 
     expect(find.text('Paidawar aur munafa'), findsOneWidget);
     expect(find.text('Net munafa / nuqsan'), findsOneWidget);
+    expect(find.text('Income per Acre'), findsOneWidget);
+    expect(find.text('Kharcha per Acre'), findsOneWidget);
     expect(find.text('Per-acre / per-hectare paidawar'), findsOneWidget);
     expect(find.textContaining('3.000 Acre'), findsOneWidget);
     expect(find.text('Harvest add'), findsOneWidget);
