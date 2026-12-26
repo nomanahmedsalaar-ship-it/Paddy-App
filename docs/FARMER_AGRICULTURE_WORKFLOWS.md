@@ -4,7 +4,7 @@ This document turns the Farmer & Agriculture module requirements into practical 
 
 ## Design rules
 
-- Start with the farmer's words and familiar local terms; support Sindhi, Urdu, and Roman Urdu.
+- Start with the farmer's words and familiar local terms; support Urdu, Roman Urdu, and English.
 - Keep a paper-diary style manual path alongside voice.
 - Use large buttons, short questions, clear quantities, and local units configured per farm.
 - Do not assume all farms use the same land, weight, water, or crop-input units.
