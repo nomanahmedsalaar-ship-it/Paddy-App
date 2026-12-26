@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'party_record.dart';
 import 'purchase_record.dart';
 import 'sale_record.dart';
+import 'payment_record.dart';
 
 class LocalDatabase {
   LocalDatabase({DatabaseFactory? factory, String? databasePath})
@@ -30,7 +31,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -38,10 +39,12 @@ class LocalDatabase {
           await _createPurchaseTable(db);
           await _createPartyTables(db);
           await _createSalesTable(db);
+          await _createPaymentsTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
           if (oldVersion < 3) await _createSalesTable(db);
+          if (oldVersion < 4) await _createPaymentsTable(db);
         },
       ),
     );
@@ -109,6 +112,73 @@ class LocalDatabase {
     ''');
     await db.execute('CREATE INDEX sales_created_at_idx ON sales(created_at)');
     await db.execute('CREATE INDEX sales_party_id_idx ON sales(party_id)');
+  }
+
+  Future<void> _createPaymentsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        party_id INTEGER NOT NULL,
+        party_name TEXT NOT NULL,
+        direction TEXT NOT NULL CHECK(direction IN ('Received', 'Paid')),
+        description TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK(amount_paisa > 0),
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(party_id) REFERENCES parties(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute('CREATE INDEX payments_created_at_idx ON payments(created_at)');
+    await db.execute('CREATE INDEX payments_party_id_idx ON payments(party_id)');
+  }
+
+  Future<List<PaymentRecord>> getPayments() async {
+    final db = await database;
+    final rows = await db.query('payments', orderBy: 'id DESC');
+    return rows.map(PaymentRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> insertPaymentWithLedgerEntry(PaymentRecord payment) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final parties = await txn.query(
+        'parties',
+        columns: ['category'],
+        where: 'id = ?',
+        whereArgs: [payment.partyId],
+        limit: 1,
+      );
+      if (parties.isEmpty) throw ArgumentError('Party does not exist.');
+      final category = parties.first['category'] as String;
+      final directionAllowed = payment.direction == 'Received'
+          ? category == 'Customer' || category == 'Both'
+          : category == 'Supplier' || category == 'Both';
+      if (!directionAllowed) {
+        throw ArgumentError('Payment direction does not match party category.');
+      }
+      final values = payment.toMap()..remove('id');
+      final paymentId = await txn.insert(
+        'payments',
+        values,
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+      // Positive balance means the party owes the business.
+      // Money received reduces receivable; money paid reduces payable.
+      final delta = payment.direction == 'Received'
+          ? -payment.amountPaisa
+          : payment.amountPaisa;
+      await txn.insert(
+        'party_ledger_entries',
+        {
+          'party_id': payment.partyId,
+          'description': payment.description,
+          'amount_paisa': payment.amountPaisa,
+          'balance_delta_paisa': delta,
+          'created_at': payment.createdAt,
+        },
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+      return paymentId;
+    });
   }
 
   Future<int> insertPurchase(PurchaseRecord record) async {
