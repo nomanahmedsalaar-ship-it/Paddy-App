@@ -82,14 +82,24 @@ Track paddy stock by variety and, when enabled, godown/location. Roadmap scope i
 - Offline capture and safe sync are core requirements; conflicts must be visible and resolvable.
 - Never claim cloud backup, encryption, access control, or offline sync is implemented unless verified.
 
-## 9. Non-goals for the first MVP
+## 9. Multi-user access and customer-installed app
+
+- Business owners, staff, and customers install the same Paddy App from the same distribution channel; there is no separate customer build.
+- A business owner creates a trading workspace, manages staff roles, and invites each customer to link their verified Google identity to exactly one party account in that workspace.
+- Customers sign in with Google and receive a private, read-only customer portal for their own statements, business-issued sales/invoices, payments, receipts, and outstanding balance.
+- A customer invitation must be explicit, single-use, expiring, and revocable. Pending or revoked invitations expose no private records.
+- Customers cannot view other customers, suppliers, stock, staff, internal reports, or the full business ledger. UI filtering alone is insufficient; API authorization and database row-level security must enforce the boundary.
+- One person may be a customer in one business and an owner in another. Workspaces and permissions remain separate when switching.
+- Customers cannot edit business-issued financial entries. Any future payment submission or dispute flow requires a separate audited workflow.
+
+## 10. Non-goals for the first MVP
 
 - Do not force customers to replace paper registers immediately.
 - Do not require users to understand accounting software terminology.
 - Do not prioritize advanced AI predictions before ledger correctness.
 - Do not mix Paddy App identity or data with ELARA; they are separate projects.
 
-## 10. MVP acceptance journeys
+## 11. MVP acceptance journeys
 
 **Trader:** create a party, record a paddy purchase using local units, record payment or credit, see resulting stock and party ledger, inspect the arithmetic, and export/backup the records. The same journey must be possible manually without voice.
 
