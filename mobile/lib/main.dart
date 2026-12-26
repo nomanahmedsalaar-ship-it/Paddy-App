@@ -352,7 +352,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
         const SnackBar(content: Text('Kharid phone ke local register mein save ho gayi.')),
       );
       Navigator.pop(context);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Record save nahi ho saka. Dobara koshish karein.')),
