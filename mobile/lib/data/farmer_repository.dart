@@ -203,6 +203,24 @@ class FarmerRepository {
     return rows.map(FarmActivity.fromMap).toList(growable: false);
   }
 
+  Future<List<FarmExpenseBreakdownLine>> getSeasonExpenseBreakdown(
+    int seasonId,
+  ) async {
+    final db = await _database.database;
+    final rows = await db.rawQuery(
+      'SELECT activity_type, COALESCE(SUM(amount_paisa), 0) AS total, '
+      'COUNT(*) AS entry_count FROM farm_activities '
+      'WHERE season_id = ? GROUP BY activity_type '
+      'ORDER BY total DESC, activity_type ASC',
+      [seasonId],
+    );
+    return rows.map((row) => FarmExpenseBreakdownLine(
+      activityType: row['activity_type'] as String,
+      amountPaisa: (row['total'] as int?) ?? 0,
+      entryCount: row['entry_count'] as int,
+    )).toList(growable: false);
+  }
+
   Future<int> getSeasonExpensePaisa(int seasonId) async {
     final db = await _database.database;
     final rows = await db.rawQuery(
