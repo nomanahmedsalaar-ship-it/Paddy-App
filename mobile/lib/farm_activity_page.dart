@@ -18,6 +18,7 @@ class FarmSeasonActivityPage extends StatefulWidget {
 class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
   late Future<List<FarmActivity>> _activities;
   late Future<int> _expenseTotal;
+  late Future<List<FarmExpenseBreakdownLine>> _expenseBreakdown;
 
   static const _types = [
     'Land preparation', 'Seed', 'Fertilizer', 'Spray',
@@ -33,6 +34,7 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
   void _reload() {
     _activities = widget.repository.listActivities(widget.season.id!);
     _expenseTotal = widget.repository.getSeasonExpensePaisa(widget.season.id!);
+    _expenseBreakdown = widget.repository.getSeasonExpenseBreakdown(widget.season.id!);
   }
 
   Future<void> _refresh() async {
@@ -159,6 +161,32 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                     title: const Text('Season ka total kharcha'),
                     subtitle: Text('PKR ${formatPaisa(total.data ?? 0)}'),
                   )),
+                ),
+                FutureBuilder<List<FarmExpenseBreakdownLine>>(
+                  future: _expenseBreakdown,
+                  builder: (context, breakdown) {
+                    final lines = breakdown.data ?? const <FarmExpenseBreakdownLine>[];
+                    if (lines.isEmpty) return const SizedBox.shrink();
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Kharcha category ke mutabiq', style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            ...lines.map((line) => ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(line.activityType),
+                              subtitle: Text('${line.entryCount} entries'),
+                              trailing: Text('PKR ${formatPaisa(line.amountPaisa)}'),
+                            )),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 if (entries.isEmpty)
