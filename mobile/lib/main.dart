@@ -3,15 +3,22 @@ import 'package:flutter/material.dart';
 import 'data/local_database.dart';
 import 'data/purchase_record.dart';
 import 'data/purchase_repository.dart';
+import 'data/party_repository.dart';
+import 'party_pages.dart';
 
 void main() => runApp(PaddyApp());
 
 class PaddyApp extends StatelessWidget {
-  PaddyApp({super.key, PurchaseRepository? purchaseRepository})
-      : purchaseRepository = purchaseRepository ??
-            PurchaseRepository(LocalDatabase());
+  PaddyApp({
+    super.key,
+    PurchaseRepository? purchaseRepository,
+    PartyRepository? partyRepository,
+  })  : purchaseRepository =
+            purchaseRepository ?? PurchaseRepository(LocalDatabase()),
+        partyRepository = partyRepository ?? PartyRepository(LocalDatabase());
 
   final PurchaseRepository purchaseRepository;
+  final PartyRepository partyRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -23,15 +30,23 @@ class PaddyApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7F8F5),
       ),
-      home: WorkspacePage(purchaseRepository: purchaseRepository),
+      home: WorkspacePage(
+        purchaseRepository: purchaseRepository,
+        partyRepository: partyRepository,
+      ),
     );
   }
 }
 
 class WorkspacePage extends StatelessWidget {
-  const WorkspacePage({super.key, required this.purchaseRepository});
+  const WorkspacePage({
+    super.key,
+    required this.purchaseRepository,
+    required this.partyRepository,
+  });
 
   final PurchaseRepository purchaseRepository;
+  final PartyRepository partyRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +73,9 @@ class WorkspacePage extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => MunshiHome(
-                      workspace: 'Trader', purchaseRepository: purchaseRepository),
+                      workspace: 'Trader',
+                      purchaseRepository: purchaseRepository,
+                      partyRepository: partyRepository),
                   ),
                 ),
               ),
@@ -71,7 +88,9 @@ class WorkspacePage extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => MunshiHome(
-                      workspace: 'Farmer', purchaseRepository: purchaseRepository),
+                      workspace: 'Farmer',
+                      purchaseRepository: purchaseRepository,
+                      partyRepository: partyRepository),
                   ),
                 ),
               ),
@@ -135,10 +154,16 @@ class _WorkspaceCard extends StatelessWidget {
 }
 
 class MunshiHome extends StatelessWidget {
-  const MunshiHome({super.key, required this.workspace, required this.purchaseRepository});
+  const MunshiHome({
+    super.key,
+    required this.workspace,
+    required this.purchaseRepository,
+    required this.partyRepository,
+  });
 
   final String workspace;
   final PurchaseRepository purchaseRepository;
+  final PartyRepository partyRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +201,14 @@ class MunshiHome extends StatelessWidget {
                                     builder: (_) => PurchaseRegisterPage(repository: purchaseRepository),
                                   ),
                                 )
-                            : () => ScaffoldMessenger.of(context).showSnackBar(
+                            : workspace == 'Trader' && index == 5
+                                ? () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => PartyRegisterPage(repository: partyRepository),
+                                      ),
+                                    )
+                                : () => ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content:
                                     Text('Yeh feature abhi tayyar ho raha hai.'),
