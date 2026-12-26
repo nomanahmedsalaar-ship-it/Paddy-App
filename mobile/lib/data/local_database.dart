@@ -11,9 +11,17 @@ class LocalDatabase {
   final DatabaseFactory? _factory;
   final String? _databasePath;
   Database? _database;
+  Future<Database>? _databaseFuture;
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
+  Future<Database> get database {
+    final existing = _databaseFuture;
+    if (existing != null) return existing;
+    final opening = _openDatabase();
+    _databaseFuture = opening;
+    return opening;
+  }
+
+  Future<Database> _openDatabase() async {
     final factory = _factory ?? databaseFactory;
     final path = _databasePath ??
         p.join(await getDatabasesPath(), 'paddy_app_local.db');
@@ -57,8 +65,12 @@ class LocalDatabase {
   }
 
   Future<void> close() async {
-    final db = _database;
+    final opening = _databaseFuture;
+    _databaseFuture = null;
     _database = null;
-    if (db != null) await db.close();
+    if (opening != null) {
+      final db = await opening;
+      await db.close();
+    }
   }
 }
