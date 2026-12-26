@@ -111,7 +111,11 @@ void main() {
 
     expect(find.text('Trader — Digital Munshi'), findsOneWidget);
     await tester.tap(find.text('Kharid register'));
-    await tester.pumpAndSettle();
+    // The save confirmation SnackBar may still be animating; the register
+    // itself is asynchronous, so wait for its FutureBuilder without settling
+    // every route/scaffold animation.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Ali'), findsOneWidget);
     expect(find.textContaining('IRRI-6'), findsOneWidget);
     expect(find.text('PKR 25,000.00'), findsOneWidget);
@@ -172,7 +176,13 @@ void main() {
     ));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Khata'));
+    final khataButton = find.text('Khata');
+    await tester.scrollUntilVisible(
+      khataButton,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(khataButton);
     await tester.pumpAndSettle();
     expect(find.text('Party register / Khata'), findsOneWidget);
 
