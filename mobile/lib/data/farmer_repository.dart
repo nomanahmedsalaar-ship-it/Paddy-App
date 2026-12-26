@@ -128,7 +128,51 @@ class FarmerRepository {
   bool _isOptionalDate(String value) {
     final input = value.trim();
     if (input.isEmpty) return true;
-    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}$').hasMatch(input)) return false;
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}.hasMatch(input)) return false;
+    final parsed = DateTime.tryParse(input);
+    return parsed != null && parsed.toIso8601String().startsWith(input);
+  }
+
+  int? _parseArea(String value) {
+    final input = value.trim();
+    if (!RegExp(r'^\d+(?:\.\d{1,3})?.hasMatch(input)) return null;
+    final parts = input.split('.');
+    final whole = int.tryParse(parts.first);
+    final fraction = int.tryParse(
+      (parts.length == 2 ? parts[1] : '').padRight(3, '0'),
+    );
+    if (whole == null || fraction == null) return null;
+    return whole * 1000 + fraction;
+  }
+}
+).hasMatch(input)) return false;
+    final parsed = DateTime.tryParse(input);
+    return parsed != null && parsed.toIso8601String().startsWith(input);
+  }
+
+  int? _parseArea(String value) {
+    final input = value.trim();
+    if (!RegExp(r'^\\d+(?:\\.\\d{1,3})?$').hasMatch(input)) return null;
+    final parts = input.split('.');
+    final whole = int.tryParse(parts.first);
+    final fraction = int.tryParse(
+      (parts.length == 2 ? parts[1] : '').padRight(3, '0'),
+    );
+    if (whole == null || fraction == null) return null;
+    return whole * 1000 + fraction;
+  }
+}
+).hasMatch(input)) return null;
+    final parts = input.split('.');
+    final whole = int.tryParse(parts.first);
+    final fraction = int.tryParse(
+      (parts.length == 2 ? parts[1] : '').padRight(3, '0'),
+    );
+    if (whole == null || fraction == null) return null;
+    return whole * 1000 + fraction;
+  }
+}
+).hasMatch(input)) return false;
     final parsed = DateTime.tryParse(input);
     return parsed != null && parsed.toIso8601String().startsWith(input);
   }
