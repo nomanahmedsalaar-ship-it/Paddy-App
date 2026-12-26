@@ -58,7 +58,7 @@ void main() {
     expect(lines.last.entryCount, 1);
     expect(await repository.getSeasonExpensePaisa(seasonId), 200075);
 
-    await repository.close();
+    await database.close();
     await directory.delete(recursive: true);
   });
 }
