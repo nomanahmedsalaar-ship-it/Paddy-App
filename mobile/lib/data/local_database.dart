@@ -32,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 5,
+        version: 6,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -42,12 +42,14 @@ class LocalDatabase {
           await _createSalesTable(db);
           await _createPaymentsTable(db);
           await _createStockMovementsTable(db);
+          await _createFarmerTables(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
           if (oldVersion < 3) await _createSalesTable(db);
           if (oldVersion < 4) await _createPaymentsTable(db);
           if (oldVersion < 5) await _createStockMovementsTable(db);
+          if (oldVersion < 6) await _createFarmerTables(db);
         },
       ),
     );
@@ -152,6 +154,43 @@ class LocalDatabase {
     await db.execute(
       'CREATE INDEX stock_movements_variety_unit_idx ON stock_movements(variety, unit)',
     );
+  }
+
+  Future<void> _createFarmerTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE farmer_profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL DEFAULT '',
+        village TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE farm_fields (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        area_milli INTEGER NOT NULL CHECK(area_milli > 0),
+        area_unit TEXT NOT NULL CHECK(area_unit IN ('Acre', 'Hectare')),
+        land_status TEXT NOT NULL CHECK(land_status IN ('Owned', 'Rented', 'Shared', 'Other')),
+        location TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE crop_seasons (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        field_id INTEGER NOT NULL,
+        crop TEXT NOT NULL,
+        variety TEXT NOT NULL DEFAULT '',
+        season TEXT NOT NULL,
+        sowing_date TEXT NOT NULL DEFAULT '',
+        expected_harvest_date TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(field_id) REFERENCES farm_fields(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute('CREATE INDEX crop_seasons_field_id_idx ON crop_seasons(field_id)');
   }
 
   Future<int> insertStockMovement(StockMovementRecord movement) async {
