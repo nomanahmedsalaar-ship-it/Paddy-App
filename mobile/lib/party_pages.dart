@@ -444,7 +444,26 @@ class _PartyEntryPageState extends State<PartyEntryPage> {
                 ),
                 validator: (value) {
                   final input = value?.trim() ?? '';
-                  if (!RegExp(r'^\\d+(?:\\.\\d{1,2})?$').hasMatch(input)) {
+                  if (!RegExp(r'^\d+(?:\.\d{1,2})?).hasMatch(input)) {
+                    return 'Raqam 2 decimal tak likhein';
+                  }
+                  final amount = double.tryParse(input);
+                  return amount == null || amount <= 0
+                      ? 'Raqam zero se zyada honi chahiye'
+                      : null;
+                },
+              ),
+              const SizedBox(height: 22),
+              FilledButton(
+                onPressed: _saving ? null : _save,
+                child: Text(_saving ? 'Save ho raha hai...' : 'Khata mein save karein'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+).hasMatch(input)) {
                     return 'Raqam 2 decimal tak likhein';
                   }
                   final amount = double.tryParse(input);
