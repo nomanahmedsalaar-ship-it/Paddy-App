@@ -140,7 +140,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
           amount: amount.text,
           quantity: quantity.text,
           unit: unit,
-          receivedOn: date.text,
+          saleOn: date.text,
         );
         if (!mounted) return;
         await _refresh();
@@ -221,7 +221,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
               ...data.income.map((record) => Card(child: ListTile(
                 leading: const Icon(Icons.payments),
                 title: Text('PKR ${formatPaisa(record.amountPaisa)}'),
-                subtitle: Text('${record.description}${record.buyer.isEmpty ? '' : ' • ${record.buyer}'}\n${record.receivedOn}${record.quantityMilli == null ? '' : ' • ${_formatMilli(record.quantityMilli!)} ${record.unit}'}'),
+                subtitle: Text('${record.description}${record.buyer.isEmpty ? '' : ' • ${record.buyer}'}\n${record.saleOn}${record.quantityMilli == null ? '' : ' • ${_formatMilli(record.quantityMilli!)} ${record.unit}'}'),
                 isThreeLine: true,
               ))),
           ],
