@@ -102,6 +102,9 @@ void main() {
     expect(find.text('Kharid ki tasdeeq'), findsOneWidget);
     expect(find.textContaining('Kul raqam: PKR 25,000.00'), findsOneWidget);
     await tester.tap(find.text('Haan, tasdeeq'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Trader — Digital Munshi'), findsOneWidget);
