@@ -34,9 +34,11 @@ The current development build includes:
 - Farmer workspace with a local farmer profile, field register, land area, land status, and crop-season diary.
 - Crop-season activity register for land preparation, seed, fertilizer, spray, irrigation, labour, machinery, transport, and other work.
 - Season-linked expenses stored as integer paisa, optional activity quantity/unit, date validation, and exact season expense totals.
+- Harvest register for paidawar quantity, Maund/Kg/Bora unit, quality, notes, and harvest date.
+- Separate crop-sale income register with buyer, amount, optional sold quantity, and date; season net result is calculated as recorded income minus recorded activity expenses using integer paisa.
 - Database schema versioning and upgrade paths for purchase, party, sales, payment, stock, farmer, and crop-activity tables.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, harvest/yield and profit reports, multi-user login/customer portal, cloud sync/backup, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, yield per acre/hectare, comprehensive profit reports, multi-user login/customer portal, cloud sync/backup, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
