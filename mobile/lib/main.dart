@@ -323,7 +323,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
           'Variety: ${_varietyController.text.trim()}\n'
           'Wazan: ${_quantityController.text.trim()} $_unit\n'
           'Rate: PKR ${_rateController.text.trim()} per $_unit\n'
-          'Kul raqam: PKR ${total.toStringAsFixed(2)}\n\n'
+          'Kul raqam: PKR ${formatPaisa(totalPaisa)}\n\n'
           'Kya yeh tafseel bilkul durust hai?',
         ),
         actions: [
