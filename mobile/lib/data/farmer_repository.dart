@@ -363,9 +363,19 @@ class FarmerRepository {
       'FROM farm_income WHERE season_id = ?',
       [seasonId],
     );
+    final area = await db.rawQuery(
+      'SELECT f.area_milli, f.area_unit '
+      'FROM crop_seasons s '
+      'JOIN farm_fields f ON f.id = s.field_id '
+      'WHERE s.id = ? LIMIT 1',
+      [seasonId],
+    );
+    if (area.isEmpty) throw ArgumentError('Crop season does not exist.');
     return FarmSeasonFinancialSummary(
       expensePaisa: (expenses.first['total'] as int?) ?? 0,
       incomePaisa: (income.first['total'] as int?) ?? 0,
+      areaMilli: area.first['area_milli'] as int,
+      areaUnit: area.first['area_unit'] as String,
     );
   }
 
