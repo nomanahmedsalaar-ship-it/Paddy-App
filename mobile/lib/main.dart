@@ -4,21 +4,39 @@ import 'data/local_database.dart';
 import 'data/purchase_record.dart';
 import 'data/purchase_repository.dart';
 import 'data/party_repository.dart';
+import 'data/sale_repository.dart';
 import 'party_pages.dart';
+import 'sale_pages.dart';
 
 void main() => runApp(PaddyApp());
 
 class PaddyApp extends StatelessWidget {
-  PaddyApp({
-    super.key,
+  factory PaddyApp({
+    Key? key,
     PurchaseRepository? purchaseRepository,
     PartyRepository? partyRepository,
-  })  : purchaseRepository =
-            purchaseRepository ?? PurchaseRepository(LocalDatabase()),
-        partyRepository = partyRepository ?? PartyRepository(LocalDatabase());
+    SaleRepository? saleRepository,
+  }) {
+    final database = LocalDatabase();
+    final parties = partyRepository ?? PartyRepository(database);
+    return PaddyApp._(
+      key: key,
+      purchaseRepository: purchaseRepository ?? PurchaseRepository(database),
+      partyRepository: parties,
+      saleRepository: saleRepository ?? SaleRepository(parties.database),
+    );
+  }
+
+  const PaddyApp._({
+    super.key,
+    required this.purchaseRepository,
+    required this.partyRepository,
+    required this.saleRepository,
+  });
 
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
+  final SaleRepository saleRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +51,7 @@ class PaddyApp extends StatelessWidget {
       home: WorkspacePage(
         purchaseRepository: purchaseRepository,
         partyRepository: partyRepository,
+        saleRepository: saleRepository,
       ),
     );
   }
@@ -43,10 +62,12 @@ class WorkspacePage extends StatelessWidget {
     super.key,
     required this.purchaseRepository,
     required this.partyRepository,
+    required this.saleRepository,
   });
 
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
+  final SaleRepository saleRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +96,8 @@ class WorkspacePage extends StatelessWidget {
                     builder: (_) => MunshiHome(
                       workspace: 'Trader',
                       purchaseRepository: purchaseRepository,
-                      partyRepository: partyRepository),
+                      partyRepository: partyRepository,
+                      saleRepository: saleRepository),
                   ),
                 ),
               ),
@@ -159,16 +181,18 @@ class MunshiHome extends StatelessWidget {
     required this.workspace,
     required this.purchaseRepository,
     required this.partyRepository,
+    required this.saleRepository,
   });
 
   final String workspace;
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
+  final SaleRepository saleRepository;
 
   @override
   Widget build(BuildContext context) {
     final actions = workspace == 'Trader'
-        ? ['Nayi kharid', 'Kharid register', 'Nayi farokht', 'Payment', 'Stock dekhein', 'Khata']
+        ? ['Nayi kharid', 'Kharid register', 'Nayi farokht', 'Farokht register', 'Payment', 'Stock dekhein', 'Khata']
         : ['Naya khet', 'Fasal diary', 'Pani / Aabpashi', 'Kharcha', 'Paidawar'];
     return Scaffold(
       appBar: AppBar(title: Text('$workspace — Digital Munshi')),
@@ -201,8 +225,25 @@ class MunshiHome extends StatelessWidget {
                                     builder: (_) => PurchaseRegisterPage(repository: purchaseRepository),
                                   ),
                                 )
-                            : workspace == 'Trader' && index == 5
+                            : workspace == 'Trader' && index == 2
                                 ? () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => SaleEntryPage(
+                                          repository: saleRepository,
+                                          partyRepository: partyRepository,
+                                        ),
+                                      ),
+                                    )
+                                : workspace == 'Trader' && index == 3
+                                    ? () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => SaleRegisterPage(repository: saleRepository),
+                                          ),
+                                        )
+                                    : workspace == 'Trader' && index == 6
+                                        ? () => Navigator.push(
                                       context,
                                       MaterialPageRoute(
                                         builder: (_) => PartyRegisterPage(repository: partyRepository),
