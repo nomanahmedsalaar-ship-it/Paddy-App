@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 
+import 'party_record.dart';
 import 'purchase_record.dart';
 
 class LocalDatabase {
@@ -28,27 +29,66 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
         onCreate: (db, version) async {
-          await db.execute('''
-            CREATE TABLE purchases (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              supplier TEXT NOT NULL,
-              variety TEXT NOT NULL,
-              quantity TEXT NOT NULL,
-              unit TEXT NOT NULL,
-              rate TEXT NOT NULL,
-              total_paisa INTEGER NOT NULL CHECK(total_paisa >= 0),
-              created_at TEXT NOT NULL
-            )
-          ''');
-          await db.execute(
-            'CREATE INDEX purchases_created_at_idx ON purchases(created_at)',
-          );
+          await _createPurchaseTable(db);
+          await _createPartyTables(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _createPartyTables(db);
+          }
         },
       ),
     );
     return _database!;
+  }
+
+  Future<void> _createPurchaseTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE purchases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        supplier TEXT NOT NULL,
+        variety TEXT NOT NULL,
+        quantity TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        rate TEXT NOT NULL,
+        total_paisa INTEGER NOT NULL CHECK(total_paisa >= 0),
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX purchases_created_at_idx ON purchases(created_at)',
+    );
+  }
+
+  Future<void> _createPartyTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE parties (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL CHECK(category IN ('Supplier', 'Customer', 'Both')),
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE party_ledger_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        party_id INTEGER NOT NULL,
+        description TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK(amount_paisa > 0),
+        balance_delta_paisa INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(party_id) REFERENCES parties(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX party_ledger_party_created_idx ON party_ledger_entries(party_id, created_at)',
+    );
   }
 
   Future<int> insertPurchase(PurchaseRecord record) async {
@@ -62,6 +102,47 @@ class LocalDatabase {
     final db = await database;
     final rows = await db.query('purchases', orderBy: 'id DESC');
     return rows.map(PurchaseRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> insertParty(PartyRecord party) async {
+    final db = await database;
+    final values = party.toMap()..remove('id');
+    return db.insert('parties', values,
+        conflictAlgorithm: ConflictAlgorithm.abort);
+  }
+
+  Future<List<PartyRecord>> getParties() async {
+    final db = await database;
+    final rows = await db.query('parties', orderBy: 'name COLLATE NOCASE ASC');
+    return rows.map(PartyRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> insertPartyLedgerEntry(PartyLedgerEntry entry) async {
+    final db = await database;
+    final values = entry.toMap()..remove('id');
+    return db.insert('party_ledger_entries', values,
+        conflictAlgorithm: ConflictAlgorithm.abort);
+  }
+
+  Future<List<PartyLedgerEntry>> getPartyLedgerEntries(int partyId) async {
+    final db = await database;
+    final rows = await db.query(
+      'party_ledger_entries',
+      where: 'party_id = ?',
+      whereArgs: [partyId],
+      orderBy: 'id DESC',
+    );
+    return rows.map(PartyLedgerEntry.fromMap).toList(growable: false);
+  }
+
+  Future<int> getPartyBalancePaisa(int partyId) async {
+    final db = await database;
+    final result = await db.rawQuery(
+      'SELECT COALESCE(SUM(balance_delta_paisa), 0) AS balance '
+      'FROM party_ledger_entries WHERE party_id = ?',
+      [partyId],
+    );
+    return (result.first['balance'] as int?) ?? 0;
   }
 
   Future<void> close() async {
