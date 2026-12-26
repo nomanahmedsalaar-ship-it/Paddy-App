@@ -38,7 +38,7 @@ The current development build includes:
 - Separate crop-sale income register with buyer, amount, optional sold quantity, and date; season net result is calculated as recorded income minus recorded activity expenses using integer paisa.
 - Database schema versioning and upgrade paths for purchase, party, sales, payment, stock, farmer, and crop-activity tables.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, yield per acre/hectare, comprehensive profit reports, multi-user login/customer portal, cloud sync/backup, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, yield per acre/hectare, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
