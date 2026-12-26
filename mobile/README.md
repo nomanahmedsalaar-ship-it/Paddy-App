@@ -24,7 +24,9 @@ The current development build includes:
 - Local SQLite storage for confirmed purchases, with a purchase register.
 - Party register with Supplier/Customer/Both categories, optional phone number, and per-party khata.
 - Offline khata entries with exact PKR paisa values, receivable/payable direction, and a calculated running balance.
-- Database schema versioning and an upgrade path from the first purchase-only database.
+- Sales entry and sales register linked to Customer/Both parties.
+- Atomic sale + customer receivable posting: both records commit together or neither does.
+- Database schema versioning and upgrade paths for the purchase, party, and sales tables.
 
 This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, sales, dedicated payment/receipt workflows, stock, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
 
