@@ -5,6 +5,7 @@ import 'party_record.dart';
 import 'purchase_record.dart';
 import 'sale_record.dart';
 import 'payment_record.dart';
+import 'stock_movement_record.dart';
 
 class LocalDatabase {
   LocalDatabase({DatabaseFactory? factory, String? databasePath})
@@ -31,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 4,
+        version: 5,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -40,11 +41,13 @@ class LocalDatabase {
           await _createPartyTables(db);
           await _createSalesTable(db);
           await _createPaymentsTable(db);
+          await _createStockMovementsTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
           if (oldVersion < 3) await _createSalesTable(db);
           if (oldVersion < 4) await _createPaymentsTable(db);
+          if (oldVersion < 5) await _createStockMovementsTable(db);
         },
       ),
     );
@@ -129,6 +132,42 @@ class LocalDatabase {
     ''');
     await db.execute('CREATE INDEX payments_created_at_idx ON payments(created_at)');
     await db.execute('CREATE INDEX payments_party_id_idx ON payments(party_id)');
+  }
+
+  Future<void> _createStockMovementsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE stock_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        variety TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        movement_type TEXT NOT NULL CHECK(movement_type IN ('Opening', 'Increase', 'Decrease')),
+        quantity_milli INTEGER NOT NULL CHECK(quantity_milli > 0),
+        reason TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX stock_movements_created_at_idx ON stock_movements(created_at)',
+    );
+    await db.execute(
+      'CREATE INDEX stock_movements_variety_unit_idx ON stock_movements(variety, unit)',
+    );
+  }
+
+  Future<int> insertStockMovement(StockMovementRecord movement) async {
+    final db = await database;
+    final values = movement.toMap()..remove('id');
+    return db.insert(
+      'stock_movements',
+      values,
+      conflictAlgorithm: ConflictAlgorithm.abort,
+    );
+  }
+
+  Future<List<StockMovementRecord>> getStockMovements() async {
+    final db = await database;
+    final rows = await db.query('stock_movements', orderBy: 'id DESC');
+    return rows.map(StockMovementRecord.fromMap).toList(growable: false);
   }
 
   Future<List<PaymentRecord>> getPayments() async {
