@@ -8,12 +8,14 @@ import 'package:paddy_app/data/purchase_record.dart';
 import 'package:paddy_app/data/purchase_repository.dart';
 import 'package:paddy_app/data/party_repository.dart';
 import 'package:paddy_app/data/sale_repository.dart';
+import 'package:paddy_app/data/payment_repository.dart';
 import 'package:paddy_app/main.dart';
 
 late Directory testDirectory;
 late PurchaseRepository repository;
 late PartyRepository partyRepository;
 late SaleRepository saleRepository;
+late PaymentRepository paymentRepository;
 
 void main() {
   setUpAll(sqfliteFfiInit);
@@ -27,6 +29,7 @@ void main() {
     repository = PurchaseRepository(database);
     partyRepository = PartyRepository(database);
     saleRepository = SaleRepository(database);
+    paymentRepository = PaymentRepository(database);
   });
 
   tearDown(() async {
@@ -216,6 +219,70 @@ void main() {
     expect(await saleRepository.listSales(), isEmpty);
     expect(await partyRepository.listEntries(supplierId), isEmpty);
     expect(await partyRepository.getBalancePaisa(supplierId), 0);
+  });
+
+  test('customer receipt reduces receivable balance atomically', () async {
+    final customerId = await partyRepository.addParty(
+      name: 'Customer Account',
+      category: 'Customer',
+    );
+    await saleRepository.saveSale(
+      partyId: customerId,
+      buyer: 'Customer Account',
+      variety: 'IRRI-6',
+      quantity: '4',
+      unit: 'Maund',
+      rate: '2500',
+    );
+
+    final paymentId = await paymentRepository.savePayment(
+      partyId: customerId,
+      partyName: 'Customer Account',
+      direction: 'Received',
+      amount: '2500.75',
+      description: 'Cash receipt',
+    );
+
+    expect(paymentId, greaterThan(0));
+    expect((await paymentRepository.listPayments()), hasLength(1));
+    expect(await partyRepository.getBalancePaisa(customerId), 749925);
+    final entries = await partyRepository.listEntries(customerId);
+    expect(entries, hasLength(2));
+    expect(entries.first.balanceDeltaPaisa, -250075);
+  });
+
+  test('supplier payment reduces payable and wrong direction is rejected', () async {
+    final supplierId = await partyRepository.addParty(
+      name: 'Supplier Account',
+      category: 'Supplier',
+    );
+    await partyRepository.addLedgerEntry(
+      partyId: supplierId,
+      description: 'Purchase payable',
+      amount: '5000',
+      partyOwesUs: false,
+    );
+    await paymentRepository.savePayment(
+      partyId: supplierId,
+      partyName: 'Supplier Account',
+      direction: 'Paid',
+      amount: '1500',
+      description: 'Bank transfer',
+    );
+    expect(await partyRepository.getBalancePaisa(supplierId), -350000);
+
+    await expectLater(
+      paymentRepository.savePayment(
+        partyId: supplierId,
+        partyName: 'Supplier Account',
+        direction: 'Received',
+        amount: '100',
+        description: 'Invalid direction',
+      ),
+      throwsArgumentError,
+    );
+    expect(await paymentRepository.listPayments(), hasLength(1));
+    expect(await partyRepository.getBalancePaisa(supplierId), -350000);
   });
 
   testWidgets('trader can open the party register and add a party', (tester) async {
