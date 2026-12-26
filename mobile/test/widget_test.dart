@@ -557,11 +557,28 @@ void main() {
       unit: 'Maund',
       saleOn: '2027-11-22',
     );
+    await farmerRepository.addHarvest(
+      seasonId: seasonId,
+      quantity: '500',
+      unit: 'Kg',
+      harvestedOn: '2027-11-21',
+    );
     final harvests = await farmerRepository.listHarvests(seasonId);
     final income = await farmerRepository.listFarmIncome(seasonId);
     final summary = await farmerRepository.getSeasonFinancialSummary(seasonId);
+    final yieldSummary = await farmerRepository.getSeasonYieldSummary(seasonId);
 
-    expect(harvests, hasLength(1));
+    expect(yieldSummary.areaMilli, 5000);
+    expect(yieldSummary.areaUnit, 'Acre');
+    expect(yieldSummary.lines, hasLength(2));
+    final maundYield = yieldSummary.lines.singleWhere((line) => line.unit == 'Maund');
+    final kgYield = yieldSummary.lines.singleWhere((line) => line.unit == 'Kg');
+    expect(maundYield.totalQuantityMilli, 125750);
+    expect(maundYield.yieldPerAreaMilli, 25150);
+    expect(kgYield.totalQuantityMilli, 500000);
+    expect(kgYield.yieldPerAreaMilli, 100000);
+
+    expect(harvests, hasLength(2));
     expect(harvests.single.quantityMilli, 125750);
     expect(harvests.single.quality, 'A grade');
     expect(income, hasLength(1));
@@ -657,6 +674,8 @@ void main() {
 
     expect(find.text('Paidawar aur munafa'), findsOneWidget);
     expect(find.text('Net munafa / nuqsan'), findsOneWidget);
+    expect(find.text('Per-acre / per-hectare paidawar'), findsOneWidget);
+    expect(find.text('3.000 Acre'), findsOneWidget);
     expect(find.text('Harvest add'), findsOneWidget);
     expect(find.text('Income add'), findsOneWidget);
   });
