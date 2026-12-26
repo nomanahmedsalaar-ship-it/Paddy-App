@@ -39,7 +39,7 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 - [ ] Farmer inputs: seed, fertilizer, pesticide/spray, fuel, machinery, labour, water/irrigation, rent, and transport.
 - [ ] Field-wise input use, irrigation/activity log, and expense allocation.
 - [ ] Harvest quantity, quality, storage, and sale records.
-- [ ] Yield per local land unit and field/season cost summaries.
+- [x] Yield per field Acre/Hectare and season cost summaries (initial offline implementation; separate Maund/Kg/Bora results, no automatic conversion).
 
 **Exit criteria:** paddy adjustments and farm costs/yield can be traced to their source entries and checked against paper records.
 
