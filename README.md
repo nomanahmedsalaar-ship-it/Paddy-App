@@ -38,7 +38,7 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 
 ## Android test app
 
-The initial Flutter app is in [`mobile/`](mobile/). It currently provides Trader/Farmer workspace selection and a purchase-entry demo with validation, total calculation, and a confirmation preview. The Android CI workflow runs Flutter static analysis and automated widget tests only; it does not build an APK. APK packaging is reserved for the dedicated release milestone. Confirmed purchases are not yet saved to a database, so this is not a production bookkeeping app. See [mobile setup and status](mobile/README.md).
+The initial Flutter app is in [`mobile/`](mobile/). It currently provides Trader/Farmer workspace selection and a local SQLite purchase register with input validation, exact paisa-based totals, confirmation, and record listing. The Android CI workflow runs Flutter static analysis and automated widget tests only; it does not build an APK. APK packaging is reserved for the dedicated release milestone. Confirmed purchases are not yet saved to a database, so this is not a production bookkeeping app. See [mobile setup and status](mobile/README.md).
 
 ## Documentation
 
