@@ -344,7 +344,7 @@ class FarmerRepository {
       'farm_income',
       where: 'season_id = ?',
       whereArgs: [seasonId],
-      orderBy: 'received_on DESC, id DESC',
+      orderBy: 'sale_on DESC, id DESC',
     );
     return rows.map(FarmIncomeRecord.fromMap).toList(growable: false);
   }
