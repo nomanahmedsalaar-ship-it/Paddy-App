@@ -1,5 +1,3 @@
-import 'package:sqflite/sqflite.dart';
-
 import 'local_database.dart';
 import 'farmer_record.dart';
 
