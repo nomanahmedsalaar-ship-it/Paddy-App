@@ -463,22 +463,3 @@ class _PartyEntryPageState extends State<PartyEntryPage> {
         ),
       );
 }
-).hasMatch(input)) {
-                    return 'Raqam 2 decimal tak likhein';
-                  }
-                  final amount = double.tryParse(input);
-                  return amount == null || amount <= 0
-                      ? 'Raqam zero se zyada honi chahiye'
-                      : null;
-                },
-              ),
-              const SizedBox(height: 22),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Save ho raha hai...' : 'Khata mein save karein'),
-              ),
-            ],
-          ),
-        ),
-      );
-}
