@@ -6,6 +6,7 @@ import 'data/purchase_repository.dart';
 import 'data/party_repository.dart';
 import 'data/sale_repository.dart';
 import 'data/payment_repository.dart';
+import 'data/stock_movement_repository.dart';
 import 'party_pages.dart';
 import 'sale_pages.dart';
 import 'payment_pages.dart';
@@ -20,6 +21,7 @@ class PaddyApp extends StatelessWidget {
     PartyRepository? partyRepository,
     SaleRepository? saleRepository,
     PaymentRepository? paymentRepository,
+    StockMovementRepository? stockMovementRepository,
   }) {
     final database = LocalDatabase();
     final parties = partyRepository ?? PartyRepository(database);
@@ -29,6 +31,7 @@ class PaddyApp extends StatelessWidget {
       partyRepository: parties,
       saleRepository: saleRepository ?? SaleRepository(parties.database),
       paymentRepository: paymentRepository ?? PaymentRepository(parties.database),
+      stockMovementRepository: stockMovementRepository ?? StockMovementRepository(parties.database),
     );
   }
 
@@ -38,12 +41,14 @@ class PaddyApp extends StatelessWidget {
     required this.partyRepository,
     required this.saleRepository,
     required this.paymentRepository,
+    required this.stockMovementRepository,
   });
 
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
+  final StockMovementRepository stockMovementRepository;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -59,6 +64,7 @@ class PaddyApp extends StatelessWidget {
           partyRepository: partyRepository,
           saleRepository: saleRepository,
           paymentRepository: paymentRepository,
+          stockMovementRepository: stockMovementRepository,
         ),
       );
 }
@@ -70,6 +76,7 @@ class WorkspacePage extends StatelessWidget {
     required this.partyRepository,
     required this.saleRepository,
     required this.paymentRepository,
+    required this.stockMovementRepository,
   });
 
   final PurchaseRepository purchaseRepository;
@@ -106,6 +113,7 @@ class WorkspacePage extends StatelessWidget {
                         partyRepository: partyRepository,
                         saleRepository: saleRepository,
                         paymentRepository: paymentRepository,
+                        stockMovementRepository: stockMovementRepository,
                       ),
                     ),
                   ),
@@ -293,6 +301,7 @@ class MunshiHome extends StatelessWidget {
                                                         builder: (_) => StockPage(
                                                           purchaseRepository: purchaseRepository,
                                                           saleRepository: saleRepository,
+                                          stockMovementRepository: stockMovementRepository,
                                                         ),
                                                       ),
                                                     )
