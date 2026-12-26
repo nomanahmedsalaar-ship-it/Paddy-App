@@ -7,10 +7,12 @@ import 'data/party_repository.dart';
 import 'data/sale_repository.dart';
 import 'data/payment_repository.dart';
 import 'data/stock_movement_repository.dart';
+import 'data/farmer_repository.dart';
 import 'party_pages.dart';
 import 'sale_pages.dart';
 import 'payment_pages.dart';
 import 'stock_pages.dart';
+import 'farmer_pages.dart';
 
 void main() => runApp(PaddyApp());
 
@@ -22,6 +24,7 @@ class PaddyApp extends StatelessWidget {
     SaleRepository? saleRepository,
     PaymentRepository? paymentRepository,
     StockMovementRepository? stockMovementRepository,
+    FarmerRepository? farmerRepository,
   }) {
     final database = LocalDatabase();
     final parties = partyRepository ?? PartyRepository(database);
@@ -32,6 +35,7 @@ class PaddyApp extends StatelessWidget {
       saleRepository: saleRepository ?? SaleRepository(parties.database),
       paymentRepository: paymentRepository ?? PaymentRepository(parties.database),
       stockMovementRepository: stockMovementRepository ?? StockMovementRepository(parties.database),
+      farmerRepository: farmerRepository ?? FarmerRepository(parties.database),
     );
   }
 
@@ -42,6 +46,8 @@ class PaddyApp extends StatelessWidget {
     required this.saleRepository,
     required this.paymentRepository,
     required this.stockMovementRepository,
+    required this.farmerRepository,
+    required this.farmerRepository,
   });
 
   final PurchaseRepository purchaseRepository;
@@ -49,6 +55,8 @@ class PaddyApp extends StatelessWidget {
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
   final StockMovementRepository stockMovementRepository;
+  final FarmerRepository farmerRepository;
+  final FarmerRepository farmerRepository;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -65,6 +73,7 @@ class PaddyApp extends StatelessWidget {
           saleRepository: saleRepository,
           paymentRepository: paymentRepository,
           stockMovementRepository: stockMovementRepository,
+          farmerRepository: farmerRepository,
         ),
       );
 }
@@ -127,14 +136,7 @@ class WorkspacePage extends StatelessWidget {
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => MunshiHome(
-                        workspace: 'Farmer',
-                        purchaseRepository: purchaseRepository,
-                        partyRepository: partyRepository,
-                        saleRepository: saleRepository,
-                        paymentRepository: paymentRepository,
-                        stockMovementRepository: stockMovementRepository,
-                      ),
+                      builder: (_) => FarmerWorkspacePage(repository: farmerRepository),
                     ),
                   ),
                 ),
