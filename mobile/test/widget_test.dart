@@ -411,6 +411,13 @@ void main() {
       phone: '03001234567',
       village: 'Daur',
     );
+    final originalCreatedAt = (await farmerRepository.getProfile())!.createdAt;
+    await farmerRepository.saveProfile(
+      name: 'Abdul Rahman Updated',
+      phone: '03001234567',
+      village: 'Daur',
+    );
+    expect((await farmerRepository.getProfile())!.createdAt, originalCreatedAt);
     final fieldId = await farmerRepository.addField(
       name: 'Khet Number 1',
       area: '12.500',
@@ -438,6 +445,25 @@ void main() {
     expect(seasons.single.fieldId, fieldId);
     expect(seasons.single.crop, 'Chawal');
     expect(seasons.single.variety, 'IRRI-6');
+
+    await expectLater(
+      farmerRepository.addField(
+        name: 'Invalid field',
+        area: '12.1234',
+        areaUnit: 'Acre',
+        landStatus: 'Owned',
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      farmerRepository.addSeason(
+        fieldId: fieldId,
+        crop: 'Chawal',
+        season: 'Kharif 2027',
+        sowingDate: '2027-02-30',
+      ),
+      throwsArgumentError,
+    );
   });
 
 
