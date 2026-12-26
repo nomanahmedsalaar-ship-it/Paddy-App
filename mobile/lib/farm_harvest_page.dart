@@ -88,7 +88,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
         if (!mounted) return;
         await _refresh();
       } catch (error) {
-        _showError(error);
+        if (mounted) _showError(error);
       }
     }
     quantity.dispose();
@@ -118,7 +118,6 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
                   initialValue: selectedHarvestId,
                   decoration: const InputDecoration(labelText: 'Harvest se link (optional)'),
                   items: [
-                    const DropdownMenuItem<int?>(value: null, child: Text('Select nahi karna')),
                     ...harvests.map((record) => DropdownMenuItem<int?>(
                       value: record.id,
                       child: Text('Harvest #${record.id} — ${_formatMilli(record.quantityMilli)} ${record.unit}'),
@@ -160,7 +159,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
         if (!mounted) return;
         await _refresh();
       } catch (error) {
-        _showError(error);
+        if (mounted) _showError(error);
       }
     }
     buyer.dispose();
