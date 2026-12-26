@@ -440,6 +440,58 @@ void main() {
     expect(seasons.single.variety, 'IRRI-6');
   });
 
+
+  test('farm activities are linked to a crop season and sum exact expenses', () async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(name: 'Farmer Test');
+    final fieldId = await farmerRepository.addField(
+      name: 'Field A',
+      area: '4.5',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+    );
+    final seasonId = await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+
+    final irrigationId = await farmerRepository.addActivity(
+      seasonId: seasonId,
+      activityType: 'Irrigation',
+      description: 'Tube-well diesel and operator',
+      amount: '1200.50',
+      quantity: '3',
+      unit: 'Hour',
+      occurredOn: '2027-07-01',
+    );
+    await farmerRepository.addActivity(
+      seasonId: seasonId,
+      activityType: 'Seed',
+      description: 'Seed treatment',
+      amount: '300.25',
+      occurredOn: '2027-06-20',
+    );
+
+    final activities = await farmerRepository.listActivities(seasonId);
+    expect(irrigationId, greaterThan(0));
+    expect(activities, hasLength(2));
+    expect(activities.first.activityType, 'Irrigation');
+    expect(activities.first.quantityMilli, 3000);
+    expect(await farmerRepository.getSeasonExpensePaisa(seasonId), 150075);
+
+    await expectLater(
+      farmerRepository.addActivity(
+        seasonId: seasonId,
+        activityType: 'Irrigation',
+        description: 'Invalid amount precision',
+        amount: '12.345',
+      ),
+      throwsArgumentError,
+    );
+    expect(await farmerRepository.listActivities(seasonId), hasLength(2));
+  });
+
   testWidgets('farmer workspace opens its real local register', (tester) async {
     final farmerRepository = FarmerRepository(partyRepository.database);
     await tester.pumpWidget(PaddyApp(
