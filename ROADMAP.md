@@ -59,8 +59,11 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 ## Phase 4 — Multi-user business and farm services
 **Goal:** support families, farm teams, and trading businesses securely.
 
-- [ ] Secure sign-in and separate business/farm workspaces.
-- [ ] Owner, manager, accountant, farm supervisor, and worker roles with least-privilege access.
+- [ ] Secure Google sign-in and separate business/farm workspaces.
+- [ ] Owner, manager, accountant, farm supervisor, worker, and external customer roles with least-privilege access.
+- [ ] Owner and customers use the same Paddy App installation; owner invites a verified customer identity to exactly one party account.
+- [ ] Customer portal exposes only that customer's own statement, sales/invoices, payments, receipts, and balance; no access to other parties or internal business data.
+- [ ] Customer invitation is single-use, expiring, revocable, and grants no data access while pending.
 - [ ] Separate farm, business, and customer data; no cross-account leakage.
 - [ ] Reliable sync, conflict handling, backups, and restore drills.
 - [ ] Audit log for important changes and user actions.
