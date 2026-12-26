@@ -206,6 +206,20 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
                 _SummaryLine(label: 'Kul kharcha', value: 'PKR ${formatPaisa(data.summary.expensePaisa)}'),
                 const Divider(),
                 _SummaryLine(label: 'Net munafa / nuqsan', value: 'PKR ${formatPaisa(data.summary.netPaisa)}', bold: true),
+                const Divider(),
+                _SummaryLine(
+                  label: 'Income per ${data.summary.areaUnit}',
+                  value: 'PKR ${formatPaisa(data.summary.incomePerAreaPaisa)}',
+                ),
+                _SummaryLine(
+                  label: 'Kharcha per ${data.summary.areaUnit}',
+                  value: 'PKR ${formatPaisa(data.summary.expensePerAreaPaisa)}',
+                ),
+                _SummaryLine(
+                  label: 'Net per ${data.summary.areaUnit}',
+                  value: 'PKR ${formatPaisa(data.summary.netPerAreaPaisa)}',
+                  bold: true,
+                ),
                 const SizedBox(height: 6),
                 const Text(
                   'Yeh darj income minus darj kharchay hain. Jo kharcha ya udhaar enter nahi hoga, woh hisaab mein shamil nahi.',
