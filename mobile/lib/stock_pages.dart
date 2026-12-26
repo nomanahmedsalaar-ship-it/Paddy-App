@@ -23,7 +23,7 @@ class StockPage extends StatefulWidget {
 }
 
 class _StockPageState extends State<StockPage> {
-  late Future<List<StockSummaryLine>> _stockFuture;
+  late Future<_StockPageData> _stockFuture;
 
   @override
   void initState() {
@@ -31,13 +31,16 @@ class _StockPageState extends State<StockPage> {
     _stockFuture = _load();
   }
 
-  Future<List<StockSummaryLine>> _load() async {
+  Future<_StockPageData> _load() async {
     final purchases = await widget.purchaseRepository.listPurchases();
     final sales = await widget.saleRepository.listSales();
     final movements = await widget.stockMovementRepository.listMovements();
-    return StockSummaryLine.calculate(
-      purchases: purchases,
-      sales: sales,
+    return _StockPageData(
+      lines: StockSummaryLine.calculate(
+        purchases: purchases,
+        sales: sales,
+        movements: movements,
+      ),
       movements: movements,
     );
   }
@@ -64,7 +67,7 @@ class _StockPageState extends State<StockPage> {
           icon: const Icon(Icons.add),
           label: const Text('Opening / Adjustment'),
         ),
-        body: FutureBuilder<List<StockSummaryLine>>(
+        body: FutureBuilder<_StockPageData>(
           future: _stockFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -73,7 +76,9 @@ class _StockPageState extends State<StockPage> {
             if (snapshot.hasError) {
               return const Center(child: Text('Stock hisaab load nahi ho saka.'));
             }
-            final lines = snapshot.data ?? [];
+            final data = snapshot.data!;
+            final lines = data.lines;
+            final movements = data.movements;
             if (lines.isEmpty) {
               return const Center(
                 child: Padding(
@@ -128,9 +133,34 @@ class _StockPageState extends State<StockPage> {
                     ),
                   );
                 }),
+                if (movements.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(4, 18, 4, 8),
+                    child: Text(
+                      'Stock movement history',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  ...movements.map((movement) => Card(
+                        child: ListTile(
+                          title: Text('${movement.variety} • ${movement.unit}'),
+                          subtitle: Text('${movement.movementType} • ${movement.reason}'),
+                          trailing: Text(
+                            '${movement.movementType == 'Decrease' ? '-' : '+'}${formatStockQuantity(movement.quantityMilli)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      )),
+                ],
               ],
             );
           },
         ),
       );
+}
+
+class _StockPageData {
+  const _StockPageData({required this.lines, required this.movements});
+  final List<StockSummaryLine> lines;
+  final List<dynamic> movements;
 }
