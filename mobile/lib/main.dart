@@ -112,7 +112,8 @@ class WorkspacePage extends StatelessWidget {
                     builder: (_) => MunshiHome(
                       workspace: 'Farmer',
                       purchaseRepository: purchaseRepository,
-                      partyRepository: partyRepository),
+                      partyRepository: partyRepository,
+                      saleRepository: saleRepository),
                   ),
                 ),
               ),
