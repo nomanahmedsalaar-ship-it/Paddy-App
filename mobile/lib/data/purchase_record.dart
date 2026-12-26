@@ -46,11 +46,11 @@ class PurchaseRecord {
 /// Rejects excess precision rather than silently changing a user's figures.
 int? parseScaledNumber(String value, {required int scale}) {
   final input = value.trim();
-  if (!RegExp(r'^\\d+(?:\\.\\d+)?$').hasMatch(input)) return null;
+  if (!RegExp(r'^\d+(?:\.\d+)?$').hasMatch(input)) return null;
   final parts = input.split('.');
   final fraction = parts.length == 2 ? parts[1] : '';
   if (fraction.length > scale) return null;
-  final digits = (parts[0] + fraction.padRight(scale, '0'));
+  final digits = parts[0] + fraction.padRight(scale, '0');
   return int.tryParse(digits);
 }
 
@@ -59,8 +59,10 @@ int? parseScaledNumber(String value, {required int scale}) {
 int? calculatePurchaseTotalPaisa(String quantity, String rate) {
   final quantityMilli = parseScaledNumber(quantity, scale: 3);
   final ratePaisa = parseScaledNumber(rate, scale: 2);
-  if (quantityMilli == null || ratePaisa == null ||
-      quantityMilli <= 0 || ratePaisa < 0) {
+  if (quantityMilli == null ||
+      ratePaisa == null ||
+      quantityMilli <= 0 ||
+      ratePaisa < 0) {
     return null;
   }
   final product = quantityMilli * ratePaisa;
@@ -71,7 +73,7 @@ String formatPaisa(int paisa) {
   final rupees = paisa ~/ 100;
   final cents = (paisa % 100).toString().padLeft(2, '0');
   final grouped = rupees.toString().replaceAllMapped(
-        RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),
+        RegExp(r'\B(?=(\d{3})+(?!\d))'),
         (match) => ',',
       );
   return '$grouped.$cents';
