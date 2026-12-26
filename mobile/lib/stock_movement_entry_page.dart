@@ -117,7 +117,43 @@ class _StockMovementEntryPageState extends State<StockMovementEntryPage> {
                   if (_required(value) != null) return _required(value);
                   final parsed = double.tryParse(value!.trim());
                   if (parsed == null || !parsed.isFinite || parsed <= 0 ||
-                      !RegExp(r'^\\d+(?:\\.\\d{1,3})?$').hasMatch(value.trim())) {
+                      !RegExp(r'^\d+(?:\.\d{1,3})?).hasMatch(value.trim())) {
+                    return 'Sahi positive quantity likhein';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _reason,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Wajah / Note (zaroori)',
+                  border: OutlineInputBorder(),
+                ),
+                validator: _required,
+              ),
+              const SizedBox(height: 22),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: const Icon(Icons.save),
+                label: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(_saving ? 'Save ho raha hai...' : 'Stock entry save karein'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Entry history mein rahegi. Ghalti ko chupke se overwrite karne ke bajaye alag adjustment entry banayein.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.black54),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+).hasMatch(value.trim())) {
                     return 'Sahi positive quantity likhein';
                   }
                   return null;
