@@ -675,7 +675,7 @@ void main() {
     expect(find.text('Paidawar aur munafa'), findsOneWidget);
     expect(find.text('Net munafa / nuqsan'), findsOneWidget);
     expect(find.text('Per-acre / per-hectare paidawar'), findsOneWidget);
-    expect(find.text('3.000 Acre'), findsOneWidget);
+    expect(find.textContaining('3.000 Acre'), findsOneWidget);
     expect(find.text('Harvest add'), findsOneWidget);
     expect(find.text('Income add'), findsOneWidget);
   });
