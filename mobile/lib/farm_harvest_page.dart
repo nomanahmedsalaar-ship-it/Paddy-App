@@ -30,11 +30,13 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
       widget.repository.listHarvests(widget.season.id!),
       widget.repository.listFarmIncome(widget.season.id!),
       widget.repository.getSeasonFinancialSummary(widget.season.id!),
+      widget.repository.getSeasonYieldSummary(widget.season.id!),
     ]);
     return _HarvestOverview(
       results[0] as List<HarvestRecord>,
       results[1] as List<FarmIncomeRecord>,
       results[2] as FarmSeasonFinancialSummary,
+      results[3] as FarmSeasonYieldSummary,
     );
   }
 
@@ -211,6 +213,28 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
                 ),
               ]),
             )),
+            Card(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Text('Per-acre / per-hectare paidawar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text('Khet ka raqba: ${_formatMilli(data.yieldSummary.areaMilli)} ${data.yieldSummary.areaUnit}'),
+                const SizedBox(height: 8),
+                if (data.yieldSummary.lines.isEmpty)
+                  const Text('Yield calculate karne ke liye pehle harvest record karein.')
+                else ...[
+                  ...data.yieldSummary.lines.map((line) => _SummaryLine(
+                    label: '${line.unit} per ${data.yieldSummary.areaUnit}',
+                    value: '${_formatMilli(line.yieldPerAreaMilli)} ${line.unit}',
+                    bold: true,
+                  )),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Mukhtalif units (Maund, Kg, Bora) ko aapas mein convert ya mix nahi kiya gaya.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ],
+              ]),
+            )),
             Row(children: [
               Expanded(child: FilledButton.icon(onPressed: _addHarvest, icon: const Icon(Icons.agriculture), label: const Text('Harvest add'))),
               const SizedBox(width: 8),
@@ -264,8 +288,9 @@ class _SummaryLine extends StatelessWidget {
 }
 
 class _HarvestOverview {
-  const _HarvestOverview(this.harvests, this.income, this.summary);
+  const _HarvestOverview(this.harvests, this.income, this.summary, this.yieldSummary);
   final List<HarvestRecord> harvests;
   final List<FarmIncomeRecord> income;
   final FarmSeasonFinancialSummary summary;
+  final FarmSeasonYieldSummary yieldSummary;
 }
