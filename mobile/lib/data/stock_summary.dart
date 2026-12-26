@@ -98,8 +98,12 @@ class _MutableStockLine {
 }
 
 String formatStockQuantity(int milli) {
-  final whole = milli ~/ 1000;
-  final fraction = (milli % 1000).toString().padLeft(3, '0');
-  final trimmed = fraction.replaceFirst(RegExp(r'0+$'), '');
-  return trimmed.isEmpty ? '$whole' : '$whole.$trimmed';
+  final negative = milli < 0;
+  final absolute = milli.abs();
+  final whole = absolute ~/ 1000;
+  final fraction = (absolute % 1000).toString().padLeft(3, '0');
+  final trimmed = fraction.replaceFirst(RegExp(r'0+
+), '');
+  final value = trimmed.isEmpty ? '$whole' : '$whole.$trimmed';
+  return negative ? '-$value' : value;
 }
