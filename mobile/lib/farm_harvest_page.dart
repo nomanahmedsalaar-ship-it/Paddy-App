@@ -97,13 +97,14 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
     date.dispose();
   }
 
-  Future<void> _addIncome() async {
+  Future<void> _addIncome(List<HarvestRecord> harvests) async {
     final buyer = TextEditingController();
     final description = TextEditingController(text: 'Fasal ki bikri');
     final amount = TextEditingController();
     final quantity = TextEditingController();
     final date = TextEditingController(text: DateTime.now().toIso8601String().substring(0, 10));
     String unit = 'Maund';
+    int? selectedHarvestId;
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -112,6 +113,19 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               TextField(controller: buyer, decoration: const InputDecoration(labelText: 'Buyer / khareedaar (optional)')),
+              if (harvests.isNotEmpty)
+                DropdownButtonFormField<int?>(
+                  initialValue: selectedHarvestId,
+                  decoration: const InputDecoration(labelText: 'Harvest se link (optional)'),
+                  items: [
+                    const DropdownMenuItem<int?>(value: null, child: Text('Select nahi karna')),
+                    ...harvests.map((record) => DropdownMenuItem<int?>(
+                      value: record.id,
+                      child: Text('Harvest #${record.id} — ${_formatMilli(record.quantityMilli)} ${record.unit}'),
+                    )),
+                  ],
+                  onChanged: (value) => setDialogState(() => selectedHarvestId = value),
+                ),
               TextField(controller: description, decoration: const InputDecoration(labelText: 'Tafseel')),
               TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Total income (PKR)')),
               TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Sold quantity (optional)')),
@@ -135,6 +149,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
       try {
         await widget.repository.addFarmIncome(
           seasonId: widget.season.id!,
+          harvestId: selectedHarvestId,
           buyer: buyer.text,
           description: description.text,
           amount: amount.text,
@@ -200,7 +215,7 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
             Row(children: [
               Expanded(child: FilledButton.icon(onPressed: _addHarvest, icon: const Icon(Icons.agriculture), label: const Text('Harvest add'))),
               const SizedBox(width: 8),
-              Expanded(child: OutlinedButton.icon(onPressed: _addIncome, icon: const Icon(Icons.payments), label: const Text('Income add'))),
+              Expanded(child: OutlinedButton.icon(onPressed: () => _addIncome(data.harvests), icon: const Icon(Icons.payments), label: const Text('Income add'))),
             ]),
             const SizedBox(height: 16),
             const Text('Paidawar records', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
