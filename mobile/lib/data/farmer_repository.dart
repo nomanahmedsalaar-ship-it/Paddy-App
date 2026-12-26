@@ -396,7 +396,7 @@ class FarmerRepository {
       return FarmSeasonYieldLine(
         unit: row['unit'] as String,
         totalQuantityMilli: total,
-        yieldPerAreaMilli: (total * 1000) ~/ areaMilli,
+        yieldPerAreaMilli: ((total * 2000) + areaMilli) ~/ (areaMilli * 2),
       );
     }).toList(growable: false);
     return FarmSeasonYieldSummary(
