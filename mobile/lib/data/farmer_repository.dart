@@ -276,7 +276,7 @@ class FarmerRepository {
     required String amount,
     String quantity = '',
     String unit = '',
-    String receivedOn = '',
+    String saleOn = '',
   }) async {
     if (description.trim().isEmpty) {
       throw ArgumentError('Income ki tafseel zaroor likhein.');
@@ -296,9 +296,9 @@ class FarmerRepository {
     if (quantityMilli != null && !{'Maund', 'Kg', 'Bora'}.contains(unit)) {
       throw ArgumentError('Sold quantity ki unit select karein.');
     }
-    final date = receivedOn.trim().isEmpty
+    final date = saleOn.trim().isEmpty
         ? DateTime.now().toUtc().toIso8601String().substring(0, 10)
-        : receivedOn.trim();
+        : saleOn.trim();
     if (!_isOptionalDate(date) || date.isEmpty) {
       throw ArgumentError('Income date YYYY-MM-DD format mein likhein.');
     }
@@ -332,7 +332,7 @@ class FarmerRepository {
         'amount_paisa': amountPaisa,
         'quantity_milli': quantityMilli,
         'unit': quantityMilli == null ? '' : unit,
-        'received_on': date,
+        'sale_on': date,
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
     });
