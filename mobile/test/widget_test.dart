@@ -436,7 +436,7 @@ void main() {
     final profile = await farmerRepository.getProfile();
     final fields = await farmerRepository.listFields();
     final seasons = await farmerRepository.listSeasons();
-    expect(profile?.name, 'Abdul Rahman');
+    expect(profile?.name, 'Abdul Rahman Updated');
     expect(profile?.village, 'Daur');
     expect(fields, hasLength(1));
     expect(fields.single.areaMilli, 12500);
