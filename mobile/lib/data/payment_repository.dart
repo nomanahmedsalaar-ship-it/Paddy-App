@@ -39,7 +39,7 @@ class PaymentRepository {
 
   int? _parseMoneyToPaisa(String value) {
     final input = value.trim();
-    if (!RegExp(r'^\\d+(?:\\.\\d{1,2})?$').hasMatch(input)) return null;
+    if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) return null;
     final parts = input.split('.');
     final rupees = int.tryParse(parts[0]);
     final paisa = int.tryParse((parts.length == 2 ? parts[1] : '').padRight(2, '0'));
