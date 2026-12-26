@@ -8,7 +8,7 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 - [ ] Interview paddy traders, commission agents, farmers, and mill operators who use paper registers or diaries.
 - [ ] Map a trader transaction from purchase through weighing, quality, payment, stock, and account balance.
 - [ ] Map a farmer season from land/field setup through inputs, irrigation, labour, harvest, sale, and net result.
-- [ ] Record local vocabulary, Sindhi/Urdu/Roman Urdu phrases, local units, deductions, crop practices, and accounting rules.
+- [ ] Record local vocabulary, Urdu/Roman Urdu phrases, local units, deductions, crop practices, and accounting rules.
 - [ ] Confirm pilot users and obtain permission to test with sample or anonymized records.
 - [ ] Audit the existing prototype and document what works, what is incomplete, and what is unsafe to rely on.
 
@@ -46,7 +46,7 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 ## Phase 3 — Digital Munshi voice assistant
 **Goal:** users operate trader and farm records by speaking naturally.
 
-- [ ] Voice input and spoken responses in Sindhi, Urdu, and Roman Urdu.
+- [ ] Voice input and spoken responses in Urdu, Roman Urdu, and English.
 - [ ] Understand paddy trading and agriculture vocabulary, names, units, and speech variations.
 - [ ] Turn speech into structured draft entries; ask follow-up questions for missing details.
 - [ ] Read back transaction, calculation, or farm activity before saving.
