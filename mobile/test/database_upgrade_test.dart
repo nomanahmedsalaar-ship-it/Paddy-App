@@ -1,0 +1,64 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:paddy_app/data/local_database.dart';
+
+void main() {
+  setUpAll(sqfliteFfiInit);
+
+  test('upgrades an existing version 7 database to harvest schema version 8', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_migration_');
+    final path = '${directory.path}/legacy_v7.db';
+
+    final legacy = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 7,
+        onCreate: (db, version) async {
+          await db.execute('''
+            CREATE TABLE farm_fields (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              area_milli INTEGER NOT NULL,
+              area_unit TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE crop_seasons (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              field_id INTEGER NOT NULL,
+              FOREIGN KEY(field_id) REFERENCES farm_fields(id)
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE farm_activities (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              season_id INTEGER NOT NULL,
+              amount_paisa INTEGER NOT NULL
+            )
+          ''');
+        },
+      ),
+    );
+    await legacy.close();
+
+    final upgraded = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: path,
+    );
+    final db = await upgraded.database;
+    final tables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    );
+    final names = tables.map((row) => row['name'] as String).toSet();
+    final version = await db.rawQuery('PRAGMA user_version');
+
+    expect(names, contains('farm_harvests'));
+    expect(names, contains('farm_income'));
+    expect(version.single['user_version'], 8);
+
+    await db.close();
+    await directory.delete(recursive: true);
+  });
+}
