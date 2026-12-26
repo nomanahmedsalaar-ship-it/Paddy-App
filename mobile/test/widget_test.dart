@@ -27,17 +27,16 @@ void main() {
     await tester.tap(find.text('Nayi kharid'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'Ali');
-    await tester.enterText(
-        find.byType(TextFormField).at(1), 'IRRI-6');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ali');
+    await tester.enterText(find.byType(TextFormField).at(1), 'IRRI-6');
     await tester.enterText(find.byKey(const ValueKey('quantity')), '10');
     await tester.enterText(find.byKey(const ValueKey('rate')), '2500');
     await tester.pump();
 
     expect(find.text('PKR 25000.00'), findsOneWidget);
-    await tester.tap(find.text('Tafseel check aur tasdeeq karein'));
+    final confirmButton = find.text('Tafseel check aur tasdeeq karein');
+    await tester.ensureVisible(confirmButton);
+    await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Kharid ki tasdeeq'), findsOneWidget);
@@ -52,7 +51,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Tafseel check aur tasdeeq karein'));
+
+    final confirmButton = find.text('Tafseel check aur tasdeeq karein');
+    await tester.ensureVisible(confirmButton);
+    await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
