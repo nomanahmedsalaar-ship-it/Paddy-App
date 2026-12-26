@@ -444,7 +444,7 @@ class _PartyEntryPageState extends State<PartyEntryPage> {
                 ),
                 validator: (value) {
                   final input = value?.trim() ?? '';
-                  if (!RegExp(r'^\d+(?:\.\d{1,2})?).hasMatch(input)) {
+                  if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) {
                     return 'Raqam 2 decimal tak likhein';
                   }
                   final amount = double.tryParse(input);
