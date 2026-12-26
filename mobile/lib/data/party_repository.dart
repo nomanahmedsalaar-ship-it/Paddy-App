@@ -6,6 +6,8 @@ class PartyRepository {
 
   final LocalDatabase _database;
 
+  LocalDatabase get database => _database;
+
   Future<int> addParty({
     required String name,
     String phone = '',
