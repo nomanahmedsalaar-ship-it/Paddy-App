@@ -366,9 +366,12 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
       appBar: AppBar(title: const Text('Nayi paddy kharid')),
       body: Form(
         key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             const Text(
               'Munshi ko kharid ki tafseel dein',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
@@ -477,7 +480,9 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black54, fontSize: 13),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
