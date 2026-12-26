@@ -31,9 +31,12 @@ The current development build includes:
 - Stock summary combines opening stock + purchases - sales + manual increases/decreases, grouped by paddy variety and exact unit.
 - Auditable opening-stock and stock-adjustment entries with mandatory reason/note and visible movement history; corrections are appended rather than silently overwriting earlier movements.
 - No automatic Maund/Kg/Bora conversion, stock valuation, godown transfer, or sale-time stock blocking yet.
-- Database schema versioning and upgrade paths for purchase, party, sales, payment, and stock-movement tables.
+- Farmer workspace with a local farmer profile, field register, land area, land status, and crop-season diary.
+- Crop-season activity register for land preparation, seed, fertilizer, spray, irrigation, labour, machinery, transport, and other work.
+- Season-linked expenses stored as integer paisa, optional activity quantity/unit, date validation, and exact season expense totals.
+- Database schema versioning and upgrade paths for purchase, party, sales, payment, stock, farmer, and crop-activity tables.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, harvest/yield and profit reports, multi-user login/customer portal, cloud sync/backup, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
