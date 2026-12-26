@@ -83,6 +83,7 @@ class WorkspacePage extends StatelessWidget {
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
+  final StockMovementRepository stockMovementRepository;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -132,6 +133,7 @@ class WorkspacePage extends StatelessWidget {
                         partyRepository: partyRepository,
                         saleRepository: saleRepository,
                         paymentRepository: paymentRepository,
+                        stockMovementRepository: stockMovementRepository,
                       ),
                     ),
                   ),
@@ -202,6 +204,7 @@ class MunshiHome extends StatelessWidget {
     required this.partyRepository,
     required this.saleRepository,
     required this.paymentRepository,
+    required this.stockMovementRepository,
   });
 
   final String workspace;
@@ -209,6 +212,7 @@ class MunshiHome extends StatelessWidget {
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
+  final StockMovementRepository stockMovementRepository;
 
   @override
   Widget build(BuildContext context) {
