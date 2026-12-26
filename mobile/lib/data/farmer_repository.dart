@@ -1,6 +1,7 @@
 import 'local_database.dart';
 import 'farmer_record.dart';
 import 'farm_activity_record.dart';
+import 'farm_harvest_record.dart';
 import 'purchase_record.dart';
 
 class FarmerRepository {
@@ -210,6 +211,162 @@ class FarmerRepository {
       [seasonId],
     );
     return (rows.first['total'] as int?) ?? 0;
+  }
+
+  Future<int> addHarvest({
+    required int seasonId,
+    required String quantity,
+    required String unit,
+    String quality = '',
+    String notes = '',
+    String harvestedOn = '',
+  }) async {
+    const allowedUnits = {'Maund', 'Kg', 'Bora'};
+    final quantityMilli = parseScaledNumber(quantity, scale: 3);
+    if (quantityMilli == null || quantityMilli <= 0) {
+      throw ArgumentError('Paidawar ki quantity positive ho aur 3 decimals tak ho.');
+    }
+    if (!allowedUnits.contains(unit)) {
+      throw ArgumentError('Maund, Kg ya Bora unit select karein.');
+    }
+    final date = harvestedOn.trim().isEmpty
+        ? DateTime.now().toUtc().toIso8601String().substring(0, 10)
+        : harvestedOn.trim();
+    if (!_isOptionalDate(date) || date.isEmpty) {
+      throw ArgumentError('Harvest date YYYY-MM-DD format mein likhein.');
+    }
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final seasons = await txn.query(
+        'crop_seasons',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [seasonId],
+        limit: 1,
+      );
+      if (seasons.isEmpty) throw ArgumentError('Crop season does not exist.');
+      return txn.insert('farm_harvests', {
+        'season_id': seasonId,
+        'quantity_milli': quantityMilli,
+        'unit': unit,
+        'quality': quality.trim(),
+        'notes': notes.trim(),
+        'harvested_on': date,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<HarvestRecord>> listHarvests(int seasonId) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'farm_harvests',
+      where: 'season_id = ?',
+      whereArgs: [seasonId],
+      orderBy: 'harvested_on DESC, id DESC',
+    );
+    return rows.map(HarvestRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> addFarmIncome({
+    required int seasonId,
+    int? harvestId,
+    String buyer = '',
+    required String description,
+    required String amount,
+    String quantity = '',
+    String unit = '',
+    String receivedOn = '',
+  }) async {
+    if (description.trim().isEmpty) {
+      throw ArgumentError('Income ki tafseel zaroor likhein.');
+    }
+    final amountPaisa = parseScaledNumber(amount, scale: 2);
+    if (amountPaisa == null || amountPaisa <= 0) {
+      throw ArgumentError('Income amount zero se zyada aur 2 decimals tak ho.');
+    }
+    final quantityInput = quantity.trim();
+    final quantityMilli = quantityInput.isEmpty
+        ? null
+        : parseScaledNumber(quantityInput, scale: 3);
+    if (quantityInput.isNotEmpty &&
+        (quantityMilli == null || quantityMilli <= 0)) {
+      throw ArgumentError('Sold quantity positive ho aur 3 decimals tak ho.');
+    }
+    if (quantityMilli != null && !{'Maund', 'Kg', 'Bora'}.contains(unit)) {
+      throw ArgumentError('Sold quantity ki unit select karein.');
+    }
+    final date = receivedOn.trim().isEmpty
+        ? DateTime.now().toUtc().toIso8601String().substring(0, 10)
+        : receivedOn.trim();
+    if (!_isOptionalDate(date) || date.isEmpty) {
+      throw ArgumentError('Income date YYYY-MM-DD format mein likhein.');
+    }
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final seasons = await txn.query(
+        'crop_seasons',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [seasonId],
+        limit: 1,
+      );
+      if (seasons.isEmpty) throw ArgumentError('Crop season does not exist.');
+      if (harvestId != null) {
+        final harvests = await txn.query(
+          'farm_harvests',
+          columns: ['id'],
+          where: 'id = ? AND season_id = ?',
+          whereArgs: [harvestId, seasonId],
+          limit: 1,
+        );
+        if (harvests.isEmpty) {
+          throw ArgumentError('Selected harvest does not belong to this season.');
+        }
+      }
+      return txn.insert('farm_income', {
+        'season_id': seasonId,
+        'harvest_id': harvestId,
+        'buyer': buyer.trim(),
+        'description': description.trim(),
+        'amount_paisa': amountPaisa,
+        'quantity_milli': quantityMilli,
+        'unit': quantityMilli == null ? '' : unit,
+        'received_on': date,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<FarmIncomeRecord>> listFarmIncome(int seasonId) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'farm_income',
+      where: 'season_id = ?',
+      whereArgs: [seasonId],
+      orderBy: 'received_on DESC, id DESC',
+    );
+    return rows.map(FarmIncomeRecord.fromMap).toList(growable: false);
+  }
+
+  Future<FarmSeasonFinancialSummary> getSeasonFinancialSummary(
+    int seasonId,
+  ) async {
+    final db = await _database.database;
+    final expenses = await db.rawQuery(
+      'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
+      'FROM farm_activities WHERE season_id = ?',
+      [seasonId],
+    );
+    final income = await db.rawQuery(
+      'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
+      'FROM farm_income WHERE season_id = ?',
+      [seasonId],
+    );
+    return FarmSeasonFinancialSummary(
+      expensePaisa: (expenses.first['total'] as int?) ?? 0,
+      incomePaisa: (income.first['total'] as int?) ?? 0,
+    );
   }
 
   bool _isOptionalDate(String value) {
