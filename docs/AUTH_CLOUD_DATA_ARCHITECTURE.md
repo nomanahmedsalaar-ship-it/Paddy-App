@@ -44,8 +44,20 @@ A user may belong to more than one workspace. A workspace may have more than one
 - **Manager**: operational records and reports; cannot transfer ownership or remove the owner.
 - **Munshi / Staff**: create and view only records allowed by the owner.
 - **Viewer**: read-only access to explicitly shared workspace data.
+- **Customer**: external business contact using the same Paddy App installation; can see only their own linked party account, permitted sales/credit entries, payments, receipts, and statements. A customer is not automatically a workspace staff member and cannot browse the business workspace.
 
 Permissions should be action-based and configurable. Do not give every signed-in user access to every workspace.
+
+### Customer-installed app and private account portal
+
+- The business owner and customers install the same public Paddy App; there is no separate customer APK or customer-specific app build.
+- The owner creates or selects a party record and sends a single-use, expiring invitation/link to the customer's verified Google account. An invitation may be delivered by a shareable link; it must not grant access merely because someone knows a phone number or party name.
+- The customer installs Paddy App, signs in with Google, and accepts the invitation. Until acceptance and server-side identity/party binding succeed, the customer sees no private business or ledger data.
+- The customer portal is scoped to exactly the linked party record in the inviting business: their own statement, relevant invoices/sales, payments, receipts, and outstanding balance. It must not expose other customers, supplier records, stock, staff tools, or internal business reports.
+- The owner can revoke the customer link. Revocation immediately blocks API and sync access; the customer may retain only clearly marked local copies allowed by the retention policy, not fresh server data.
+- A customer who also owns a paddy business may separately create their own workspace. Switching workspaces never merges records or permissions.
+- Customer access is read-only for business-issued financial records in the first release. Payment submission, dispute, or receipt acknowledgement must be separately designed and audited; customers cannot edit the owner's ledger.
+- Customer portal must work on intermittent connectivity with clearly marked last-sync time and pending state. Do not show stale local data as live/current.
 
 ## 4. Suggested logical database model
 
@@ -56,6 +68,7 @@ Use a relational database (PostgreSQL is the recommended production target) with
 | users | id, google_subject (unique), email, display_name, created_at, status |
 | workspaces | id, name, workspace_type (farm/trading/mixed), owner_user_id, created_at |
 | workspace_members | workspace_id, user_id, role, status, invited_by, joined_at |
+| customer_account_links | workspace_id, party_id, user_id, invited_by, invitation_id, status, linked_at, revoked_at |
 | parties | id, workspace_id, party_type, name, contact_details, opening_balance |
 | transactions | id, workspace_id, party_id, type, date, status, created_by, totals |
 | transaction_lines | id, transaction_id, item/variety, quantity, unit, rate, amount |
@@ -122,6 +135,9 @@ If a user's email address changes, the stable Google subject preserves identity.
 - Changing the displayed email does not accidentally create or merge identities.
 
 ### Isolation and permissions
+- A customer sees only the party account explicitly linked to their verified identity, never another party or internal workspace data.
+- A pending, expired, or revoked customer invitation grants no private data access.
+- Customer access revocation blocks API, export, and sync requests immediately.
 - User A cannot read, update, export, search, or sync User B's private workspace records.
 - A staff member cannot perform owner-only actions.
 - Removing a member immediately revokes access, including API and sync access.
