@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'data/farmer_record.dart';
 import 'data/farmer_repository.dart';
+import 'farm_activity_page.dart';
 
 class FarmerWorkspacePage extends StatefulWidget {
   const FarmerWorkspacePage({super.key, required this.repository});
@@ -264,6 +265,15 @@ class _FarmerWorkspacePageState extends State<FarmerWorkspacePage> {
                         leading: const Icon(Icons.grass),
                         title: Text('${season.crop}${season.variety.isEmpty ? '' : ' • ${season.variety}'}'),
                         subtitle: Text('${season.season} • ${field?.name ?? 'Khet'}'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FarmSeasonActivityPage(
+                              repository: widget.repository,
+                              season: season,
+                            ),
+                          ),
+                        ),
                       ),
                     );
                   }),
