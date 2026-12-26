@@ -21,9 +21,12 @@ The current development build includes:
 - Purchase-entry form with supplier, paddy variety, quantity, unit, and PKR rate.
 - Exact integer-paisa calculation (quantity supports up to 3 decimal places; rate supports 2).
 - Input validation and a read-back confirmation screen.
-- Local SQLite storage and a purchase register that can read saved records after the database is reopened.
+- Local SQLite storage for confirmed purchases, with a purchase register.
+- Party register with Supplier/Customer/Both categories, optional phone number, and per-party khata.
+- Offline khata entries with exact PKR paisa values, receivable/payable direction, and a calculated running balance.
+- Database schema versioning and an upgrade path from the first purchase-only database.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, sales, payments, stock, party balances, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, sales, dedicated payment/receipt workflows, stock, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface uses Urdu/Roman Urdu and English wording. Sindhi language and voice support are not in scope.
 
