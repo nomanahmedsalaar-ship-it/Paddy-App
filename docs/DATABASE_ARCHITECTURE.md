@@ -34,7 +34,7 @@ Never store Google passwords. OAuth client secrets and service credentials belon
 | id | UUID PK | Internal stable identifier |
 | created_at, updated_at | TIMESTAMPTZ | |
 | display_name | TEXT | Optional display name |
-| preferred_locale | TEXT | e.g. sd, ur, en |
+| preferred_locale | TEXT | e.g. ur, en |
 | status | TEXT/ENUM | active, disabled, deletion_pending |
 | last_login_at | TIMESTAMPTZ | Optional |
 
