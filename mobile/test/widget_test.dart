@@ -1,16 +1,66 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:paddy_app/data/local_database.dart';
+import 'package:paddy_app/data/purchase_record.dart';
+import 'package:paddy_app/data/purchase_repository.dart';
 import 'package:paddy_app/main.dart';
 
+late Directory testDirectory;
+late PurchaseRepository repository;
+
 void main() {
+  setUpAll(sqfliteFfiInit);
+
+  setUp(() async {
+    testDirectory = await Directory.systemTemp.createTemp('paddy_app_test_');
+    repository = PurchaseRepository(
+      LocalDatabase(
+        factory: databaseFactoryFfi,
+        databasePath: '${testDirectory.path}/paddy_test.db',
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await repository.close();
+    await testDirectory.delete(recursive: true);
+  });
+
+  test('calculates purchase total using integer paisa', () {
+    expect(calculatePurchaseTotalPaisa('10', '2500'), 2500000);
+    expect(calculatePurchaseTotalPaisa('1.125', '2500.50'), 281306);
+    expect(calculatePurchaseTotalPaisa('0', '10'), isNull);
+    expect(calculatePurchaseTotalPaisa('1.0001', '10'), isNull);
+    expect(formatPaisa(2500000), '25,000.00');
+  });
+
+  test('saved purchases remain available from the local database', () async {
+    await repository.savePurchase(
+      supplier: 'Ali',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500',
+    );
+
+    final records = await repository.listPurchases();
+    expect(records, hasLength(1));
+    expect(records.single.supplier, 'Ali');
+    expect(records.single.variety, 'IRRI-6');
+    expect(records.single.totalPaisa, 2500000);
+  });
+
   testWidgets('shows trader and farmer workspaces', (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(PaddyApp(purchaseRepository: repository));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
     expect(find.text('Zaraat / Farmer'), findsOneWidget);
   });
 
   testWidgets('opens purchase entry from trader workspace', (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(PaddyApp(purchaseRepository: repository));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
@@ -19,9 +69,8 @@ void main() {
     expect(find.text('Supplier / Bechnay walay ka naam'), findsOneWidget);
   });
 
-  testWidgets('calculates purchase total and asks for confirmation',
-      (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+  testWidgets('confirms and saves a purchase to the register', (tester) async {
+    await tester.pumpWidget(PaddyApp(purchaseRepository: repository));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
@@ -33,20 +82,28 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rate')), '2500');
     await tester.pump();
 
-    expect(find.text('PKR 25000.00'), findsOneWidget);
+    expect(find.text('PKR 25,000.00'), findsOneWidget);
     final confirmButton = find.text('Tafseel check aur tasdeeq karein');
     await tester.scrollUntilVisible(confirmButton, 300);
     await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
     expect(find.text('Kharid ki tasdeeq'), findsOneWidget);
-    expect(find.textContaining('Kul raqam: PKR 25000.00'), findsOneWidget);
-    expect(find.text('Haan, tasdeeq'), findsOneWidget);
+    expect(find.textContaining('Kul raqam: PKR 25,000.00'), findsOneWidget);
+    await tester.tap(find.text('Haan, tasdeeq'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trader — Digital Munshi'), findsOneWidget);
+    await tester.tap(find.text('Kharid register'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ali'), findsOneWidget);
+    expect(find.textContaining('IRRI-6'), findsOneWidget);
+    expect(find.text('PKR 25,000.00'), findsOneWidget);
   });
 
-  testWidgets('does not open confirmation for missing supplier',
+  testWidgets('does not confirm a purchase with missing supplier',
       (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(PaddyApp(purchaseRepository: repository));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
