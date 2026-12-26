@@ -19,7 +19,8 @@ class StockSummaryLine {
   final int openingMilli;
   final int adjustmentMilli;
 
-  int get availableMilli => openingMilli + purchasedMilli - soldMilli + adjustmentMilli;
+  int get availableMilli =>
+      openingMilli + purchasedMilli - soldMilli + adjustmentMilli;
 
   static List<StockSummaryLine> calculate({
     required List<PurchaseRecord> purchases,
@@ -50,7 +51,20 @@ class StockSummaryLine {
       line.soldMilli += quantity;
     }
 
-    for (final movement in movements) {\n      final key = _key(movement.variety, movement.unit);\n      final line = totals.putIfAbsent(\n        key,\n        () => _MutableStockLine(movement.variety, movement.unit),\n      );\n      if (movement.movementType == 'Opening') {\n        line.openingMilli += movement.quantityMilli;\n      } else {\n        line.adjustmentMilli += movement.signedQuantityMilli;\n      }\n    }\n\n    final result = totals.values
+    for (final movement in movements) {
+      final key = _key(movement.variety, movement.unit);
+      final line = totals.putIfAbsent(
+        key,
+        () => _MutableStockLine(movement.variety, movement.unit),
+      );
+      if (movement.movementType == 'Opening') {
+        line.openingMilli += movement.quantityMilli;
+      } else {
+        line.adjustmentMilli += movement.signedQuantityMilli;
+      }
+    }
+
+    final result = totals.values
         .map((line) => StockSummaryLine(
               variety: line.variety,
               unit: line.unit,
@@ -61,7 +75,8 @@ class StockSummaryLine {
             ))
         .toList(growable: false);
     result.sort((a, b) {
-      final varietyOrder = a.variety.toLowerCase().compareTo(b.variety.toLowerCase());
+      final varietyOrder =
+          a.variety.toLowerCase().compareTo(b.variety.toLowerCase());
       return varietyOrder != 0 ? varietyOrder : a.unit.compareTo(b.unit);
     });
     return result;
