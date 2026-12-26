@@ -555,7 +555,7 @@ void main() {
       amount: '125000.75',
       quantity: '50',
       unit: 'Maund',
-      receivedOn: '2027-11-22',
+      saleOn: '2027-11-22',
     );
     final harvests = await farmerRepository.listHarvests(seasonId);
     final income = await farmerRepository.listFarmIncome(seasonId);
