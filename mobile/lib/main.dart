@@ -24,7 +24,7 @@ class PaddyApp extends StatelessWidget {
     final parties = partyRepository ?? PartyRepository(database);
     return PaddyApp._(
       key: key,
-      purchaseRepository: purchaseRepository ?? PurchaseRepository(database),
+      purchaseRepository: purchaseRepository ?? PurchaseRepository(parties.database),
       partyRepository: parties,
       saleRepository: saleRepository ?? SaleRepository(parties.database),
       paymentRepository: paymentRepository ?? PaymentRepository(parties.database),
@@ -43,27 +43,23 @@ class PaddyApp extends StatelessWidget {
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
   final PaymentRepository paymentRepository;
-  final PaymentRepository paymentRepository;
-  final PaymentRepository paymentRepository;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Paddy App — Digital Munshi',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF246B45)),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-      ),
-      home: WorkspacePage(
-        purchaseRepository: purchaseRepository,
-        partyRepository: partyRepository,
-        saleRepository: saleRepository,
-        paymentRepository: paymentRepository,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Paddy App — Digital Munshi',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF246B45)),
+          useMaterial3: true,
+          scaffoldBackgroundColor: const Color(0xFFF7F8F5),
+        ),
+        home: WorkspacePage(
+          purchaseRepository: purchaseRepository,
+          partyRepository: partyRepository,
+          saleRepository: saleRepository,
+          paymentRepository: paymentRepository,
+        ),
+      );
 }
 
 class WorkspacePage extends StatelessWidget {
@@ -78,68 +74,70 @@ class WorkspacePage extends StatelessWidget {
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
+  final PaymentRepository paymentRepository;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Paddy App'), centerTitle: false),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 12),
-              const Text('Digital Munshi',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              const Text('Apna kaam asaan alfaaz mein record karein.',
-                  style: TextStyle(fontSize: 18)),
-              const SizedBox(height: 28),
-              _WorkspaceCard(
-                title: 'Tijarat / Trader',
-                subtitle: 'Kharid, farokht, stock aur hisaab',
-                icon: Icons.storefront,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MunshiHome(
-                      workspace: 'Trader',
-                      purchaseRepository: purchaseRepository,
-                      partyRepository: partyRepository,
-                      saleRepository: saleRepository,
-                      paymentRepository: paymentRepository),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Paddy App'), centerTitle: false),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                const Text('Digital Munshi',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                const Text('Apna kaam asaan alfaaz mein record karein.',
+                    style: TextStyle(fontSize: 18)),
+                const SizedBox(height: 28),
+                _WorkspaceCard(
+                  title: 'Tijarat / Trader',
+                  subtitle: 'Kharid, farokht, stock aur hisaab',
+                  icon: Icons.storefront,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MunshiHome(
+                        workspace: 'Trader',
+                        purchaseRepository: purchaseRepository,
+                        partyRepository: partyRepository,
+                        saleRepository: saleRepository,
+                        paymentRepository: paymentRepository,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _WorkspaceCard(
-                title: 'Zaraat / Farmer',
-                subtitle: 'Zameen, fasal, pani aur kharcha',
-                icon: Icons.agriculture,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => MunshiHome(
-                      workspace: 'Farmer',
-                      purchaseRepository: purchaseRepository,
-                      partyRepository: partyRepository,
-                      saleRepository: saleRepository),
+                const SizedBox(height: 16),
+                _WorkspaceCard(
+                  title: 'Zaraat / Farmer',
+                  subtitle: 'Zameen, fasal, pani aur kharcha',
+                  icon: Icons.agriculture,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MunshiHome(
+                        workspace: 'Farmer',
+                        purchaseRepository: purchaseRepository,
+                        partyRepository: partyRepository,
+                        saleRepository: saleRepository,
+                        paymentRepository: paymentRepository,
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              const Text(
-                'Login, cloud sync aur backup abhi tayyar nahi.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54, fontSize: 13),
-              ),
-            ],
+                const Spacer(),
+                const Text(
+                  'Login, cloud sync aur backup abhi tayyar nahi.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.black54, fontSize: 13),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _WorkspaceCard extends StatelessWidget {
@@ -201,12 +199,23 @@ class MunshiHome extends StatelessWidget {
   final PurchaseRepository purchaseRepository;
   final PartyRepository partyRepository;
   final SaleRepository saleRepository;
+  final PaymentRepository paymentRepository;
 
   @override
   Widget build(BuildContext context) {
     final actions = workspace == 'Trader'
-        ? ['Nayi kharid', 'Kharid register', 'Nayi farokht', 'Farokht register', 'Payment / Receipt', 'Payment register', 'Stock dekhein', 'Khata']
+        ? [
+            'Nayi kharid',
+            'Kharid register',
+            'Nayi farokht',
+            'Farokht register',
+            'Payment / Receipt',
+            'Payment register',
+            'Stock dekhein',
+            'Khata',
+          ]
         : ['Naya khet', 'Fasal diary', 'Pani / Aabpashi', 'Kharcha', 'Paidawar'];
+
     return Scaffold(
       appBar: AppBar(title: Text('$workspace — Digital Munshi')),
       body: Padding(
@@ -228,14 +237,16 @@ class MunshiHome extends StatelessWidget {
                         ? () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => PurchaseEntryPage(repository: purchaseRepository),
+                                builder: (_) => PurchaseEntryPage(
+                                    repository: purchaseRepository),
                               ),
                             )
                         : workspace == 'Trader' && index == 1
                             ? () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => PurchaseRegisterPage(repository: purchaseRepository),
+                                    builder: (_) => PurchaseRegisterPage(
+                                        repository: purchaseRepository),
                                   ),
                                 )
                             : workspace == 'Trader' && index == 2
@@ -252,7 +263,8 @@ class MunshiHome extends StatelessWidget {
                                     ? () => Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (_) => SaleRegisterPage(repository: saleRepository),
+                                            builder: (_) => SaleRegisterPage(
+                                                repository: saleRepository),
                                           ),
                                         )
                                     : workspace == 'Trader' && index == 4
@@ -269,22 +281,25 @@ class MunshiHome extends StatelessWidget {
                                             ? () => Navigator.push(
                                                   context,
                                                   MaterialPageRoute(
-                                                    builder: (_) => PaymentRegisterPage(repository: paymentRepository),
+                                                    builder: (_) => PaymentRegisterPage(
+                                                        repository: paymentRepository),
                                                   ),
                                                 )
                                             : workspace == 'Trader' && index == 7
                                                 ? () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => PartyRegisterPage(repository: partyRepository),
-                                      ),
-                                    )
-                                : () => ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content:
-                                    Text('Yeh feature abhi tayyar ho raha hai.'),
-                              ),
-                            ),
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (_) => PartyRegisterPage(
+                                                            repository: partyRepository),
+                                                      ),
+                                                    )
+                                                : () => ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                      const SnackBar(
+                                                        content: Text(
+                                                            'Yeh feature abhi tayyar ho raha hai.'),
+                                                      ),
+                                                    ),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(actions[index],
