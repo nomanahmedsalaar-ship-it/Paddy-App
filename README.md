@@ -38,7 +38,7 @@ Keep the familiar business workflow. Make the records easier to create, check, p
 
 ## Android test app
 
-The initial Flutter app is in [`mobile/`](mobile/). It currently provides Trader/Farmer workspace selection and a local SQLite purchase register with input validation, exact paisa-based totals, confirmation, and record listing. The Android CI workflow runs Flutter static analysis and automated widget tests only; it does not build an APK. APK packaging is reserved for the dedicated release milestone. Confirmed purchases are not yet saved to a database, so this is not a production bookkeeping app. See [mobile setup and status](mobile/README.md).
+The initial Flutter app is in [`mobile/`](mobile/). It currently provides Trader/Farmer workspace selection, a local SQLite purchase register, and an offline party register/khata with receivable/payable balance entries. Purchase and khata amounts use integer paisa calculations and records persist locally. Dedicated payment/receipt workflows, authentication, encrypted local storage, backup/sync, sales, inventory, farmer records, voice, and AI remain incomplete. The Android CI workflow runs Flutter static analysis and automated tests only; it does not build an APK. APK packaging is reserved for the dedicated release milestone. This is not a production bookkeeping app. See [mobile setup and status](mobile/README.md).
 
 ## Documentation
 
