@@ -74,7 +74,7 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 - [ ] Responsive web/PWA.
 - [ ] Android release and affordable-phone testing.
 - [ ] iOS release and device testing.
-- [ ] Urdu/Sindhi typography, right-to-left layout where appropriate, accessibility, and low-bandwidth optimization.
+- [ ] Urdu typography, right-to-left layout where appropriate, accessibility, and low-bandwidth optimization.
 - [ ] Local-language onboarding, help, installation, and recovery instructions.
 
 **Exit criteria:** supported platforms pass release checks and pilot users can use the product without developer assistance.
