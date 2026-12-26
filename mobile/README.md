@@ -28,10 +28,12 @@ The current development build includes:
 - Atomic sale + customer receivable posting: both records commit together or neither does.
 - Payment/receipt entry and register for customer receipts and supplier payments.
 - Atomic payment + party-ledger balance update with direction/category validation.
-- Read-only stock summary calculated from purchase minus sales quantities, grouped by paddy variety and unit; no automatic Maund/Kg/Bora conversion or opening-stock adjustment yet.
-- Database schema versioning and upgrade paths for the purchase, party, and sales tables.
+- Stock summary combines opening stock + purchases - sales + manual increases/decreases, grouped by paddy variety and exact unit.
+- Auditable opening-stock and stock-adjustment entries with mandatory reason/note and visible movement history; corrections are appended rather than silently overwriting earlier movements.
+- No automatic Maund/Kg/Bora conversion, stock valuation, godown transfer, or sale-time stock blocking yet.
+- Database schema versioning and upgrade paths for purchase, party, sales, payment, and stock-movement tables.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, dedicated payment/receipt workflows, stock, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
