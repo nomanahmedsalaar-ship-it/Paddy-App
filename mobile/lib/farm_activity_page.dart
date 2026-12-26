@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/farm_activity_record.dart';
+import 'farm_harvest_page.dart';
 import 'data/farmer_record.dart';
 import 'data/farmer_repository.dart';
 import 'data/purchase_record.dart';
@@ -135,6 +136,22 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                   title: Text('${widget.season.crop} ${widget.season.variety}'.trim()),
                   subtitle: Text(widget.season.season),
                 )),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.agriculture),
+                    title: const Text('Harvest, paidawar aur munafa'),
+                    subtitle: const Text('Katai, fasal ki income aur season ka net hisaab'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => FarmSeasonHarvestPage(
+                          repository: widget.repository,
+                          season: widget.season,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 FutureBuilder<int>(
                   future: _expenseTotal,
                   builder: (context, total) => Card(child: ListTile(
