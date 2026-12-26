@@ -87,7 +87,7 @@ class _PartyRegisterPageState extends State<PartyRegisterPage> {
                       leading: CircleAvatar(
                         child: Text(party.name.isEmpty
                             ? '?'
-                            : party.name.characters.first.toUpperCase()),
+                            : party.name.substring(0, 1).toUpperCase()),
                       ),
                       title: Text(party.name,
                           style: const TextStyle(fontWeight: FontWeight.bold)),
