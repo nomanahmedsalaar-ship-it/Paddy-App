@@ -77,7 +77,7 @@ class WorkspacePage extends StatelessWidget {
               ),
               const Spacer(),
               const Text(
-                'Ibtidai preview: login, cloud sync aur permanent ledger abhi tayyar nahi.',
+                'Login, cloud sync aur backup abhi tayyar nahi.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.black54, fontSize: 13),
               ),
