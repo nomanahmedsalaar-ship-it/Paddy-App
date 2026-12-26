@@ -1,5 +1,6 @@
 import 'purchase_record.dart';
 import 'sale_record.dart';
+import 'stock_movement_record.dart';
 
 class StockSummaryLine {
   const StockSummaryLine({
@@ -7,18 +8,23 @@ class StockSummaryLine {
     required this.unit,
     required this.purchasedMilli,
     required this.soldMilli,
+    this.openingMilli = 0,
+    this.adjustmentMilli = 0,
   });
 
   final String variety;
   final String unit;
   final int purchasedMilli;
   final int soldMilli;
+  final int openingMilli;
+  final int adjustmentMilli;
 
-  int get availableMilli => purchasedMilli - soldMilli;
+  int get availableMilli => openingMilli + purchasedMilli - soldMilli + adjustmentMilli;
 
   static List<StockSummaryLine> calculate({
     required List<PurchaseRecord> purchases,
     required List<SaleRecord> sales,
+    List<StockMovementRecord> movements = const [],
   }) {
     final totals = <String, _MutableStockLine>{};
 
@@ -44,12 +50,14 @@ class StockSummaryLine {
       line.soldMilli += quantity;
     }
 
-    final result = totals.values
+    for (final movement in movements) {\n      final key = _key(movement.variety, movement.unit);\n      final line = totals.putIfAbsent(\n        key,\n        () => _MutableStockLine(movement.variety, movement.unit),\n      );\n      if (movement.movementType == 'Opening') {\n        line.openingMilli += movement.quantityMilli;\n      } else {\n        line.adjustmentMilli += movement.signedQuantityMilli;\n      }\n    }\n\n    final result = totals.values
         .map((line) => StockSummaryLine(
               variety: line.variety,
               unit: line.unit,
               purchasedMilli: line.purchasedMilli,
               soldMilli: line.soldMilli,
+              openingMilli: line.openingMilli,
+              adjustmentMilli: line.adjustmentMilli,
             ))
         .toList(growable: false);
     result.sort((a, b) {
@@ -70,6 +78,8 @@ class _MutableStockLine {
   final String unit;
   int purchasedMilli = 0;
   int soldMilli = 0;
+  int openingMilli = 0;
+  int adjustmentMilli = 0;
 }
 
 String formatStockQuantity(int milli) {
