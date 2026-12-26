@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'data/local_database.dart';
+import 'data/purchase_record.dart';
+import 'data/purchase_repository.dart';
+
 void main() => runApp(const PaddyApp());
 
 class PaddyApp extends StatelessWidget {
-  const PaddyApp({super.key});
+  PaddyApp({super.key, PurchaseRepository? purchaseRepository})
+      : purchaseRepository = purchaseRepository ??
+            PurchaseRepository(LocalDatabase());
+
+  final PurchaseRepository purchaseRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -15,13 +23,15 @@ class PaddyApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7F8F5),
       ),
-      home: const WorkspacePage(),
+      home: WorkspacePage(purchaseRepository: purchaseRepository),
     );
   }
 }
 
 class WorkspacePage extends StatelessWidget {
-  const WorkspacePage({super.key});
+  const WorkspacePage({super.key, required this.purchaseRepository});
+
+  final PurchaseRepository purchaseRepository;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +57,8 @@ class WorkspacePage extends StatelessWidget {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const MunshiHome(workspace: 'Trader'),
+                    builder: (_) => MunshiHome(
+                      workspace: 'Trader', purchaseRepository: purchaseRepository),
                   ),
                 ),
               ),
@@ -59,7 +70,8 @@ class WorkspacePage extends StatelessWidget {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const MunshiHome(workspace: 'Farmer'),
+                    builder: (_) => MunshiHome(
+                      workspace: 'Farmer', purchaseRepository: purchaseRepository),
                   ),
                 ),
               ),
@@ -123,14 +135,15 @@ class _WorkspaceCard extends StatelessWidget {
 }
 
 class MunshiHome extends StatelessWidget {
-  const MunshiHome({super.key, required this.workspace});
+  const MunshiHome({super.key, required this.workspace, required this.purchaseRepository});
 
   final String workspace;
+  final PurchaseRepository purchaseRepository;
 
   @override
   Widget build(BuildContext context) {
     final actions = workspace == 'Trader'
-        ? ['Nayi kharid', 'Nayi farokht', 'Payment', 'Stock dekhein', 'Khata']
+        ? ['Nayi kharid', 'Kharid register', 'Nayi farokht', 'Payment', 'Stock dekhein', 'Khata']
         : ['Naya khet', 'Fasal diary', 'Pani / Aabpashi', 'Kharcha', 'Paidawar'];
     return Scaffold(
       appBar: AppBar(title: Text('$workspace — Digital Munshi')),
@@ -153,10 +166,17 @@ class MunshiHome extends StatelessWidget {
                         ? () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const PurchaseEntryPage(),
+                                builder: (_) => PurchaseEntryPage(repository: purchaseRepository),
                               ),
                             )
-                        : () => ScaffoldMessenger.of(context).showSnackBar(
+                        : workspace == 'Trader' && index == 1
+                            ? () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PurchaseRegisterPage(repository: purchaseRepository),
+                                  ),
+                                )
+                            : () => ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content:
                                     Text('Yeh feature abhi tayyar ho raha hai.'),
@@ -191,8 +211,61 @@ class MunshiHome extends StatelessWidget {
   }
 }
 
+class PurchaseRegisterPage extends StatelessWidget {
+  const PurchaseRegisterPage({super.key, required this.repository});
+
+  final PurchaseRepository repository;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kharid register')),
+      body: FutureBuilder(
+        future: repository.listPurchases(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(child: Text('Register load nahi ho saka.'));
+          }
+          final records = snapshot.data ?? [];
+          if (records.isEmpty) {
+            return const Center(
+              child: Text('Abhi koi kharid record mojood nahi.'),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: records.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final record = records[index];
+              return Card(
+                child: ListTile(
+                  title: Text(record.supplier,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(
+                    '${record.variety} • ${record.quantity} ${record.unit} × PKR ${record.rate}',
+                  ),
+                  trailing: Text(
+                    'PKR ${formatPaisa(record.totalPaisa)}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
 class PurchaseEntryPage extends StatefulWidget {
-  const PurchaseEntryPage({super.key});
+  const PurchaseEntryPage({super.key, required this.repository});
+
+  final PurchaseRepository repository;
 
   @override
   State<PurchaseEntryPage> createState() => _PurchaseEntryPageState();
@@ -206,14 +279,9 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
   final _rateController = TextEditingController();
   String _unit = 'Maund';
 
-  double? get _total {
-    final quantity = double.tryParse(_quantityController.text.trim());
-    final rate = double.tryParse(_rateController.text.trim());
-    if (quantity == null || rate == null || quantity <= 0 || rate < 0) {
-      return null;
-    }
-    return quantity * rate;
-  }
+  int? get _totalPaisa => calculatePurchaseTotalPaisa(
+        _quantityController.text, _rateController.text);
+
 
   @override
   void dispose() {
@@ -228,16 +296,16 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
       value == null || value.trim().isEmpty ? 'Yeh maloomat zaroori hai' : null;
 
   String? _positiveNumber(String? value) {
-    final number = double.tryParse(value?.trim() ?? '');
-    if (number == null || !number.isFinite || number <= 0) {
+    final number = parseScaledNumber(value?.trim() ?? '', scale: 3);
+    if (number == null || number <= 0) {
       return 'Sahi number likhein (zero se bara)';
     }
     return null;
   }
 
   String? _nonNegativeNumber(String? value) {
-    final number = double.tryParse(value?.trim() ?? '');
-    if (number == null || !number.isFinite || number < 0) {
+    final number = parseScaledNumber(value?.trim() ?? '', scale: 2);
+    if (number == null) {
       return 'Sahi rate likhein';
     }
     return null;
@@ -245,7 +313,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
 
   Future<void> _confirmEntry() async {
     if (!_formKey.currentState!.validate()) return;
-    final total = _total!;
+    final totalPaisa = _totalPaisa!;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -271,13 +339,25 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
       ),
     );
     if (!mounted || confirmed != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Tafseel tasdeeq ho gayi. Demo mein record database mein save nahi hua.',
-        ),
-      ),
-    );
+    try {
+      await widget.repository.savePurchase(
+        supplier: _supplierController.text,
+        variety: _varietyController.text,
+        quantity: _quantityController.text,
+        unit: _unit,
+        rate: _rateController.text,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kharid phone ke local register mein save ho gayi.')),
+      );
+      Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Record save nahi ho saka. Dobara koshish karein.')),
+      );
+    }
   }
 
   @override
@@ -365,16 +445,16 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
                         style: TextStyle(fontSize: 16)),
                     const SizedBox(height: 6),
                     Text(
-                      _total == null
+                      _totalPaisa == null
                           ? 'Quantity aur rate likhein'
-                          : 'PKR ${_total!.toStringAsFixed(2)}',
+                          : 'PKR ${formatPaisa(_totalPaisa!)}',
                       key: const ValueKey('purchase-total'),
                       style: const TextStyle(
                           fontSize: 25, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Hisab: quantity × rate. Unit conversion istemal nahi ho rahi.',
+                      'Hisab: quantity × rate. Maund, Kg aur Bora alag units hain; conversion abhi set nahi.',
                       style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
                   ],
@@ -393,7 +473,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Yeh abhi demo entry hai. Tasdeeq ke baad bhi database mein save nahi hoti.',
+              'Tasdeeq ke baad record is phone ke local database mein save hota hai.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black54, fontSize: 13),
             ),
