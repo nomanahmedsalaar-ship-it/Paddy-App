@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'data/purchase_repository.dart';
 import 'data/sale_repository.dart';
 import 'data/stock_movement_repository.dart';
+import 'data/stock_movement_record.dart';
 import 'data/stock_summary.dart';
 import 'stock_movement_entry_page.dart';
 
@@ -162,5 +163,5 @@ class _StockPageState extends State<StockPage> {
 class _StockPageData {
   const _StockPageData({required this.lines, required this.movements});
   final List<StockSummaryLine> lines;
-  final List<dynamic> movements;
+  final List<StockMovementRecord> movements;
 }
