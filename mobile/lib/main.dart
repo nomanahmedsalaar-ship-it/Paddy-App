@@ -314,7 +314,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
             ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
-              value: _unit,
+              initialValue: _unit,
               decoration: const InputDecoration(
                 labelText: 'Wazan ki unit',
                 border: OutlineInputBorder(),
