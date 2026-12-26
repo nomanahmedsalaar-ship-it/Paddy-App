@@ -106,3 +106,28 @@ class FarmSeasonFinancialSummary {
 
   int get netPaisa => incomePaisa - expensePaisa;
 }
+
+
+class FarmSeasonYieldLine {
+  const FarmSeasonYieldLine({
+    required this.unit,
+    required this.totalQuantityMilli,
+    required this.yieldPerAreaMilli,
+  });
+
+  final String unit;
+  final int totalQuantityMilli;
+  final int yieldPerAreaMilli;
+}
+
+class FarmSeasonYieldSummary {
+  const FarmSeasonYieldSummary({
+    required this.areaMilli,
+    required this.areaUnit,
+    required this.lines,
+  });
+
+  final int areaMilli;
+  final String areaUnit;
+  final List<FarmSeasonYieldLine> lines;
+}
