@@ -579,8 +579,9 @@ void main() {
     expect(kgYield.yieldPerAreaMilli, 100000);
 
     expect(harvests, hasLength(2));
-    expect(harvests.single.quantityMilli, 125750);
-    expect(harvests.single.quality, 'A grade');
+    final maundHarvest = harvests.singleWhere((record) => record.unit == 'Maund');
+    expect(maundHarvest.quantityMilli, 125750);
+    expect(maundHarvest.quality, 'A grade');
     expect(income, hasLength(1));
     expect(income.single.harvestId, harvestId);
     expect(income.single.quantityMilli, 50000);
