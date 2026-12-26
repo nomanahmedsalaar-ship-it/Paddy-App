@@ -45,3 +45,15 @@ class FarmActivity {
         createdAt: map['created_at'] as String,
       );
 }
+
+class FarmExpenseBreakdownLine {
+  const FarmExpenseBreakdownLine({
+    required this.activityType,
+    required this.amountPaisa,
+    required this.entryCount,
+  });
+
+  final String activityType;
+  final int amountPaisa;
+  final int entryCount;
+}
