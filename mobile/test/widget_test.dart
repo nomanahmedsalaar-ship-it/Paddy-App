@@ -111,16 +111,19 @@ void main() {
     expect(find.textContaining('Kul raqam: PKR 25,000.00'), findsOneWidget);
     await tester.tap(find.text('Haan, tasdeeq'));
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await repository.listPurchases(), hasLength(1));
 
     expect(find.text('Trader — Digital Munshi'), findsOneWidget);
     await tester.tap(find.text('Kharid register'));
     // The save confirmation SnackBar may still be animating; the register
     // itself is asynchronous, so wait for its FutureBuilder without settling
     // every route/scaffold animation.
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Ali'), findsOneWidget);
     expect(find.textContaining('IRRI-6'), findsOneWidget);
@@ -299,15 +302,20 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.tap(khataButton);
-    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Party register / Khata'), findsOneWidget);
 
     await tester.tap(find.text('Naya party'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
     await tester.enterText(find.byType(TextFormField).at(0), 'Hassan Rice');
     await tester.tap(find.text('Party save karein'));
-    await tester.pumpAndSettle();
-
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Hassan Rice'), findsOneWidget);
   });
 }
