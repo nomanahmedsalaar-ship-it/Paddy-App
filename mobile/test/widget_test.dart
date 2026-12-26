@@ -518,6 +518,90 @@ void main() {
     expect(await farmerRepository.listActivities(seasonId), hasLength(2));
   });
 
+  test('harvest and farm income persist and calculate season net result exactly', () async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(name: 'Harvest Test');
+    final fieldId = await farmerRepository.addField(
+      name: 'Harvest Field',
+      area: '5',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+    );
+    final seasonId = await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+    final harvestId = await farmerRepository.addHarvest(
+      seasonId: seasonId,
+      quantity: '125.750',
+      unit: 'Maund',
+      quality: 'A grade',
+      notes: 'Moisture checked',
+      harvestedOn: '2027-11-20',
+    );
+    await farmerRepository.addActivity(
+      seasonId: seasonId,
+      activityType: 'Harvest',
+      description: 'Cutting labour',
+      amount: '1500.25',
+      occurredOn: '2027-11-19',
+    );
+    await farmerRepository.addFarmIncome(
+      seasonId: seasonId,
+      harvestId: harvestId,
+      buyer: 'Local mill',
+      description: 'First lot sale',
+      amount: '125000.75',
+      quantity: '50',
+      unit: 'Maund',
+      receivedOn: '2027-11-22',
+    );
+    final harvests = await farmerRepository.listHarvests(seasonId);
+    final income = await farmerRepository.listFarmIncome(seasonId);
+    final summary = await farmerRepository.getSeasonFinancialSummary(seasonId);
+
+    expect(harvests, hasLength(1));
+    expect(harvests.single.quantityMilli, 125750);
+    expect(harvests.single.quality, 'A grade');
+    expect(income, hasLength(1));
+    expect(income.single.harvestId, harvestId);
+    expect(income.single.quantityMilli, 50000);
+    expect(summary.expensePaisa, 150025);
+    expect(summary.incomePaisa, 12500075);
+    expect(summary.netPaisa, 12350050);
+
+    await expectLater(
+      farmerRepository.addHarvest(
+        seasonId: seasonId,
+        quantity: '0',
+        unit: 'Maund',
+      ),
+      throwsArgumentError,
+    );
+    final otherFieldId = await farmerRepository.addField(
+      name: 'Other field',
+      area: '2',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+    );
+    final otherSeasonId = await farmerRepository.addSeason(
+      fieldId: otherFieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+    await expectLater(
+      farmerRepository.addFarmIncome(
+        seasonId: otherSeasonId,
+        harvestId: harvestId,
+        description: 'Wrong season link',
+        amount: '100',
+      ),
+      throwsArgumentError,
+    );
+    expect(await farmerRepository.listFarmIncome(otherSeasonId), isEmpty);
+  });
+
   testWidgets('farmer workspace opens its real local register', (tester) async {
     final farmerRepository = FarmerRepository(partyRepository.database);
     await tester.pumpWidget(PaddyApp(
