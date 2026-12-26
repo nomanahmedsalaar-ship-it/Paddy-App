@@ -13,19 +13,24 @@ class FarmerRepository {
   }) async {
     if (name.trim().isEmpty) throw ArgumentError('Farmer name is required.');
     final db = await _database.database;
-    final values = {
-      'name': name.trim(),
-      'phone': phone.trim(),
-      'village': village.trim(),
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    };
     return db.transaction((txn) async {
       final existing = await txn.query('farmer_profiles', limit: 1);
+      final values = <String, Object?>{
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'village': village.trim(),
+      };
       if (existing.isEmpty) {
+        values['created_at'] = DateTime.now().toUtc().toIso8601String();
         return txn.insert('farmer_profiles', values);
       }
       final id = existing.first['id'] as int;
-      await txn.update('farmer_profiles', values, where: 'id = ?', whereArgs: [id]);
+      await txn.update(
+        'farmer_profiles',
+        values,
+        where: 'id = ?',
+        whereArgs: [id],
+      );
       return id;
     });
   }
@@ -90,8 +95,13 @@ class FarmerRepository {
       throw ArgumentError('Date YYYY-MM-DD format mein likhein.');
     }
     final db = await _database.database;
-    final fields = await db.query('farm_fields',
-        columns: ['id'], where: 'id = ?', whereArgs: [fieldId], limit: 1);
+    final fields = await db.query(
+      'farm_fields',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [fieldId],
+      limit: 1,
+    );
     if (fields.isEmpty) throw ArgumentError('Selected field does not exist.');
     return db.insert('crop_seasons', {
       'field_id': fieldId,
@@ -118,27 +128,19 @@ class FarmerRepository {
   bool _isOptionalDate(String value) {
     final input = value.trim();
     if (input.isEmpty) return true;
-    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}
-    final input = value.trim();
-    if (!RegExp(r'^\d+(?:\.\d{1,3})?$').hasMatch(input)) return null;
-    final parts = input.split('.');
-    final whole = int.tryParse(parts.first);
-    final fraction = int.tryParse((parts.length == 2 ? parts[1] : '').padRight(3, '0'));
-    if (whole == null || fraction == null) return null;
-    return whole * 1000 + fraction;
-  }
-}
-).hasMatch(input)) return false;
+    if (!RegExp(r'^\\d{4}-\\d{2}-\\d{2}$').hasMatch(input)) return false;
     final parsed = DateTime.tryParse(input);
     return parsed != null && parsed.toIso8601String().startsWith(input);
   }
 
   int? _parseArea(String value) {
     final input = value.trim();
-    if (!RegExp(r'^\d+(?:\.\d{1,3})?$').hasMatch(input)) return null;
+    if (!RegExp(r'^\\d+(?:\\.\\d{1,3})?$').hasMatch(input)) return null;
     final parts = input.split('.');
     final whole = int.tryParse(parts.first);
-    final fraction = int.tryParse((parts.length == 2 ? parts[1] : '').padRight(3, '0'));
+    final fraction = int.tryParse(
+      (parts.length == 2 ? parts[1] : '').padRight(3, '0'),
+    );
     if (whole == null || fraction == null) return null;
     return whole * 1000 + fraction;
   }
