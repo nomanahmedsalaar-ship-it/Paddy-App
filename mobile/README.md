@@ -15,14 +15,15 @@ flutter run
 
 ## First phone-test prototype
 
-This first test build includes:
+The current development build includes:
 - Trader and Farmer workspace selection.
 - Trader dashboard navigation.
 - Purchase-entry form with supplier, paddy variety, quantity, unit, and PKR rate.
-- Live quantity × rate calculation.
+- Exact integer-paisa calculation (quantity supports up to 3 decimal places; rate supports 2).
 - Input validation and a read-back confirmation screen.
+- Local SQLite storage and a purchase register that can read saved records after the database is reopened.
 
-This is deliberately a small UI prototype. Confirming a purchase does **not** save it permanently. Login, database persistence, offline ledger, sync, voice, and local AI are not part of this first phone test. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, sales, payments, stock, party balances, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface uses Urdu/Roman Urdu and English wording. Sindhi language and voice support are not in scope.
 
