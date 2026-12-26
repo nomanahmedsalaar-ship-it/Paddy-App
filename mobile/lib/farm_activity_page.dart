@@ -132,7 +132,7 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
               children: [
                 Card(child: ListTile(
                   leading: const Icon(Icons.grass),
-                  title: Text('\${widget.season.crop} \${widget.season.variety}'.trim()),
+                  title: Text('${widget.season.crop} ${widget.season.variety}'.trim()),
                   subtitle: Text(widget.season.season),
                 )),
                 FutureBuilder<int>(
@@ -140,7 +140,7 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                   builder: (context, total) => Card(child: ListTile(
                     leading: const Icon(Icons.account_balance_wallet),
                     title: const Text('Season ka total kharcha'),
-                    subtitle: Text('PKR \${formatPaisa(total.data ?? 0)}'),
+                    subtitle: Text('PKR ${formatPaisa(total.data ?? 0)}'),
                   )),
                 ),
                 const SizedBox(height: 8),
@@ -154,11 +154,11 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                     leading: Icon(_iconFor(entry.activityType)),
                     title: Text(entry.activityType),
                     subtitle: Text(
-                      '\${entry.description}\\n\${entry.occurredOn}'
-                      '\${entry.quantityMilli == null ? '' : ' • \${entry.quantityMilli! / 1000} \${entry.unit}'}',
+                      '${entry.description}\n${entry.occurredOn}'
+                      '${entry.quantityMilli == null ? '' : ' • ${entry.quantityMilli! / 1000} ${entry.unit}'}',
                     ),
                     isThreeLine: true,
-                    trailing: Text('PKR\\n\${formatPaisa(entry.amountPaisa)}', textAlign: TextAlign.end),
+                    trailing: Text('PKR\n${formatPaisa(entry.amountPaisa)}', textAlign: TextAlign.end),
                   ))),
               ],
             );
