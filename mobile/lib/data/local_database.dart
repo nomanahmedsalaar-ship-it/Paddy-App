@@ -32,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 7,
+        version: 8,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -44,6 +44,7 @@ class LocalDatabase {
           await _createStockMovementsTable(db);
           await _createFarmerTables(db);
           await _createFarmActivitiesTable(db);
+          await _createFarmHarvestTables(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
@@ -52,6 +53,7 @@ class LocalDatabase {
           if (oldVersion < 5) await _createStockMovementsTable(db);
           if (oldVersion < 6) await _createFarmerTables(db);
           if (oldVersion < 7) await _createFarmActivitiesTable(db);
+          if (oldVersion < 8) await _createFarmHarvestTables(db);
         },
       ),
     );
@@ -216,6 +218,47 @@ class LocalDatabase {
     ''');
     await db.execute(
       'CREATE INDEX farm_activities_season_date_idx ON farm_activities(season_id, occurred_on)',
+    );
+  }
+
+  Future<void> _createFarmHarvestTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE farm_harvests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        season_id INTEGER NOT NULL,
+        quantity_milli INTEGER NOT NULL CHECK(quantity_milli > 0),
+        unit TEXT NOT NULL CHECK(unit IN ('Maund', 'Kg', 'Bora')),
+        quality TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        harvested_on TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(season_id) REFERENCES crop_seasons(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_harvests_season_date_idx ON farm_harvests(season_id, harvested_on)',
+    );
+    await db.execute('''
+      CREATE TABLE farm_income (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        season_id INTEGER NOT NULL,
+        harvest_id INTEGER,
+        buyer TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK(amount_paisa > 0),
+        quantity_milli INTEGER CHECK(quantity_milli IS NULL OR quantity_milli > 0),
+        unit TEXT NOT NULL DEFAULT '',
+        received_on TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(season_id) REFERENCES crop_seasons(id) ON DELETE RESTRICT,
+        FOREIGN KEY(harvest_id) REFERENCES farm_harvests(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_income_season_date_idx ON farm_income(season_id, received_on)',
+    );
+    await db.execute(
+      'CREATE INDEX farm_income_harvest_id_idx ON farm_income(harvest_id)',
     );
   }
 
