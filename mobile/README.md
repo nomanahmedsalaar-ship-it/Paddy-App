@@ -26,14 +26,6 @@ This is deliberately a small UI prototype. Confirming a purchase does **not** sa
 
 The app interface uses Urdu/Roman Urdu and English wording. Sindhi language and voice support are not in scope.
 
-## Get the Android test APK
+## Automated quality checks
 
-Every push to this branch and every pull request targeting `main` runs the Android workflow. It creates the Android project files, runs Flutter widget tests, builds a debug APK, and uploads it as the `paddy-app-android-debug` artifact.
-
-To download it:
-1. Open the repository's **Actions** tab.
-2. Open the latest **Android test APK** run for this branch.
-3. Under **Artifacts**, download `paddy-app-android-debug`.
-4. Extract the ZIP and install `app-debug.apk` on your Android phone.
-
-This is a debug APK for testing only, not a signed production release.
+Pushes affecting `mobile/` run `flutter analyze` and `flutter test` in GitHub Actions. These checks do not package an APK. APK generation will happen at the dedicated release milestone, after the agreed app scope and release checks are complete.
