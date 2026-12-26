@@ -542,7 +542,7 @@ void main() {
     );
     await farmerRepository.addActivity(
       seasonId: seasonId,
-      activityType: 'Harvest',
+      activityType: 'Labour',
       description: 'Cutting labour',
       amount: '1500.25',
       occurredOn: '2027-11-19',
