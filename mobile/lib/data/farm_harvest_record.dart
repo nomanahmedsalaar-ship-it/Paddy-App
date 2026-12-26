@@ -99,12 +99,24 @@ class FarmSeasonFinancialSummary {
   const FarmSeasonFinancialSummary({
     required this.expensePaisa,
     required this.incomePaisa,
+    required this.areaMilli,
+    required this.areaUnit,
   });
 
   final int expensePaisa;
   final int incomePaisa;
+  final int areaMilli;
+  final String areaUnit;
 
   int get netPaisa => incomePaisa - expensePaisa;
+
+  int get expensePerAreaPaisa =>
+      ((expensePaisa * 2000) + areaMilli) ~/ (areaMilli * 2);
+
+  int get incomePerAreaPaisa =>
+      ((incomePaisa * 2000) + areaMilli) ~/ (areaMilli * 2);
+
+  int get netPerAreaPaisa => incomePerAreaPaisa - expensePerAreaPaisa;
 }
 
 
