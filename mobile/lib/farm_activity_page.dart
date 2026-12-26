@@ -154,8 +154,7 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                     leading: Icon(_iconFor(entry.activityType)),
                     title: Text(entry.activityType),
                     subtitle: Text(
-                      '${entry.description}\n${entry.occurredOn}'
-                      '${entry.quantityMilli == null ? '' : ' • ${entry.quantityMilli! / 1000} ${entry.unit}'}',
+                      "${entry.description}\n${entry.occurredOn}${entry.quantityMilli == null ? '' : ' • ${entry.quantityMilli! / 1000} ${entry.unit}'}",
                     ),
                     isThreeLine: true,
                     trailing: Text('PKR\n${formatPaisa(entry.amountPaisa)}', textAlign: TextAlign.end),
