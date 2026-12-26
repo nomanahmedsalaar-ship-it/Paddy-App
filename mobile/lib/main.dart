@@ -9,6 +9,7 @@ import 'data/payment_repository.dart';
 import 'party_pages.dart';
 import 'sale_pages.dart';
 import 'payment_pages.dart';
+import 'stock_pages.dart';
 
 void main() => runApp(PaddyApp());
 
@@ -285,8 +286,18 @@ class MunshiHome extends StatelessWidget {
                                                         repository: paymentRepository),
                                                   ),
                                                 )
-                                            : workspace == 'Trader' && index == 7
+                                            : workspace == 'Trader' && index == 6
                                                 ? () => Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (_) => StockPage(
+                                                          purchaseRepository: purchaseRepository,
+                                                          saleRepository: saleRepository,
+                                                        ),
+                                                      ),
+                                                    )
+                                                : workspace == 'Trader' && index == 7
+                                                    ? () => Navigator.push(
                                                       context,
                                                       MaterialPageRoute(
                                                         builder: (_) => PartyRegisterPage(
