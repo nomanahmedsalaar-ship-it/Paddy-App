@@ -26,6 +26,8 @@ The current development build includes:
 - Offline khata entries with exact PKR paisa values, receivable/payable direction, and a calculated running balance.
 - Sales entry and sales register linked to Customer/Both parties.
 - Atomic sale + customer receivable posting: both records commit together or neither does.
+- Payment/receipt entry and register for customer receipts and supplier payments.
+- Atomic payment + party-ledger balance update with direction/category validation.
 - Database schema versioning and upgrade paths for the purchase, party, and sales tables.
 
 This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, dedicated payment/receipt workflows, stock, farmer records, voice, and AI are not ready. Do not use it for real business accounts.
