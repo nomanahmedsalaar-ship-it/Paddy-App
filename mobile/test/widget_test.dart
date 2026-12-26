@@ -35,7 +35,7 @@ void main() {
 
     expect(find.text('PKR 25000.00'), findsOneWidget);
     final confirmButton = find.text('Tafseel check aur tasdeeq karein');
-    await tester.ensureVisible(confirmButton);
+    await tester.scrollUntilVisible(confirmButton, 300);
     await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
@@ -53,7 +53,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final confirmButton = find.text('Tafseel check aur tasdeeq karein');
-    await tester.ensureVisible(confirmButton);
+    await tester.scrollUntilVisible(confirmButton, 300);
     await tester.tap(confirmButton);
     await tester.pumpAndSettle();
 
