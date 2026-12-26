@@ -11,7 +11,7 @@ Primary users are local paddy traders, commission agents, farmers, agricultural 
 ## 3. Interaction requirements
 
 - Voice-first, but never voice-only: all important tasks must have a clear manual path.
-- Languages: Sindhi, Urdu, and Roman Urdu, with language adaptation based on the user's speech.
+- Languages: Urdu, Roman Urdu, and English, with language adaptation based on the user's speech.
 - Use short prompts, familiar words, large touch targets, and clear numeric displays.
 - The assistant asks one clear follow-up when required information is missing.
 - The assistant reads back proposed transactions, units, rates, totals, deductions, and balances before saving.
