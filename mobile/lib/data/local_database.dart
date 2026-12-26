@@ -248,14 +248,14 @@ class LocalDatabase {
         amount_paisa INTEGER NOT NULL CHECK(amount_paisa > 0),
         quantity_milli INTEGER CHECK(quantity_milli IS NULL OR quantity_milli > 0),
         unit TEXT NOT NULL DEFAULT '',
-        received_on TEXT NOT NULL,
+        sale_on TEXT NOT NULL,
         created_at TEXT NOT NULL,
         FOREIGN KEY(season_id) REFERENCES crop_seasons(id) ON DELETE RESTRICT,
         FOREIGN KEY(harvest_id) REFERENCES farm_harvests(id) ON DELETE RESTRICT
       )
     ''');
     await db.execute(
-      'CREATE INDEX farm_income_season_date_idx ON farm_income(season_id, received_on)',
+      'CREATE INDEX farm_income_season_date_idx ON farm_income(season_id, sale_on)',
     );
     await db.execute(
       'CREATE INDEX farm_income_harvest_id_idx ON farm_income(harvest_id)',
