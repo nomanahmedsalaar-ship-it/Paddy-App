@@ -1,4 +1,4 @@
-name: Android test APK
+name: Android quality checks
 
 on:
   push:
@@ -12,24 +12,17 @@ on:
     paths:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  android-test:
-    name: Flutter tests and debug APK
+  android-quality:
+    name: Flutter analyze and tests (no APK build)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -37,26 +30,14 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android platform project
-        working-directory: mobile
-        run: flutter create --platforms=android --project-name=paddy_app .
-
       - name: Install Flutter dependencies
         working-directory: mobile
         run: flutter pub get
 
-      - name: Run widget tests
+      - name: Analyze Flutter code
+        working-directory: mobile
+        run: flutter analyze
+
+      - name: Run Flutter tests
         working-directory: mobile
         run: flutter test
-
-      - name: Build installable debug APK
-        working-directory: mobile
-        run: flutter build apk --debug
-
-      - name: Upload Android test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: paddy-app-android-debug
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
