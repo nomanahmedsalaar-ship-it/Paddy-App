@@ -52,7 +52,7 @@ class FarmIncomeRecord {
     required this.amountPaisa,
     required this.quantityMilli,
     required this.unit,
-    required this.receivedOn,
+    required this.saleOn,
     required this.createdAt,
   });
 
@@ -64,7 +64,7 @@ class FarmIncomeRecord {
   final int amountPaisa;
   final int? quantityMilli;
   final String unit;
-  final String receivedOn;
+  final String saleOn;
   final String createdAt;
 
   Map<String, Object?> toMap() => {
@@ -76,7 +76,7 @@ class FarmIncomeRecord {
         'amount_paisa': amountPaisa,
         'quantity_milli': quantityMilli,
         'unit': unit,
-        'received_on': receivedOn,
+        'sale_on': saleOn,
         'created_at': createdAt,
       };
 
@@ -90,7 +90,7 @@ class FarmIncomeRecord {
         amountPaisa: map['amount_paisa'] as int,
         quantityMilli: map['quantity_milli'] as int?,
         unit: map['unit'] as String,
-        receivedOn: map['received_on'] as String,
+        saleOn: map['sale_on'] as String,
         createdAt: map['created_at'] as String,
       );
 }
