@@ -617,4 +617,48 @@ void main() {
     expect(find.text('Naya khet'), findsOneWidget);
   });
 
+  testWidgets('farmer can open harvest and season result screen', (tester) async {
+    final farmerRepository = FarmerRepository(partyRepository.database);
+    await farmerRepository.saveProfile(name: 'Farmer UI Test');
+    final fieldId = await farmerRepository.addField(
+      name: 'UI Field',
+      area: '3',
+      areaUnit: 'Acre',
+      landStatus: 'Owned',
+    );
+    await farmerRepository.addSeason(
+      fieldId: fieldId,
+      crop: 'Chawal',
+      season: 'Kharif 2027',
+    );
+
+    await tester.pumpWidget(PaddyApp(
+      purchaseRepository: repository,
+      partyRepository: partyRepository,
+      farmerRepository: farmerRepository,
+    ));
+    await tester.tap(find.text('Zaraat / Farmer'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Chawal'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Harvest, paidawar aur munafa'), findsOneWidget);
+    await tester.tap(find.text('Harvest, paidawar aur munafa'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Paidawar aur munafa'), findsOneWidget);
+    expect(find.text('Net munafa / nuqsan'), findsOneWidget);
+    expect(find.text('Harvest add'), findsOneWidget);
+    expect(find.text('Income add'), findsOneWidget);
+  });
+
 }
