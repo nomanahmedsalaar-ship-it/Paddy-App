@@ -40,6 +40,7 @@ This roadmap is the agreed direction for Paddy App. Phases are outcome-based, no
 - [ ] Field-wise input use, irrigation/activity log, and expense allocation.
 - [ ] Harvest quantity, quality, storage, and sale records.
 - [x] Yield per field Acre/Hectare and season cost summaries (initial offline implementation; separate Maund/Kg/Bora results, no automatic conversion).
+- [x] Category-wise farm activity expense totals and append-only amount correction history with reason/timestamp (farm activity expenses only; other financial registers still need correction workflows).
 
 **Exit criteria:** paddy adjustments and farm costs/yield can be traced to their source entries and checked against paper records.
 
