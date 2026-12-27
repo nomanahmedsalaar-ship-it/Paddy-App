@@ -20,6 +20,10 @@ class FarmActivity {
   final int amountPaisa;
   final String occurredOn;
   final String createdAt;
+  final int? effectiveAmountPaisa;
+  final int correctionCount;
+
+  int get currentAmountPaisa => effectiveAmountPaisa ?? amountPaisa;
 
   Map<String, Object?> toMap() => {
         'id': id,
@@ -43,6 +47,8 @@ class FarmActivity {
         amountPaisa: map['amount_paisa'] as int,
         occurredOn: map['occurred_on'] as String,
         createdAt: map['created_at'] as String,
+        effectiveAmountPaisa: map['effective_amount_paisa'] as int?,
+        correctionCount: (map['correction_count'] as int?) ?? 0,
       );
 }
 
@@ -56,4 +62,36 @@ class FarmExpenseBreakdownLine {
   final String activityType;
   final int amountPaisa;
   final int entryCount;
+}
+
+
+class FarmActivityCorrection {
+  const FarmActivityCorrection({
+    required this.id,
+    required this.activityId,
+    required this.previousAmountPaisa,
+    required this.correctedAmountPaisa,
+    required this.deltaPaisa,
+    required this.reason,
+    required this.createdAt,
+  });
+
+  final int id;
+  final int activityId;
+  final int previousAmountPaisa;
+  final int correctedAmountPaisa;
+  final int deltaPaisa;
+  final String reason;
+  final String createdAt;
+
+  factory FarmActivityCorrection.fromMap(Map<String, Object?> map) =>
+      FarmActivityCorrection(
+        id: map['id'] as int,
+        activityId: map['activity_id'] as int,
+        previousAmountPaisa: map['previous_amount_paisa'] as int,
+        correctedAmountPaisa: map['corrected_amount_paisa'] as int,
+        deltaPaisa: map['delta_paisa'] as int,
+        reason: map['reason'] as String,
+        createdAt: map['created_at'] as String,
+      );
 }
