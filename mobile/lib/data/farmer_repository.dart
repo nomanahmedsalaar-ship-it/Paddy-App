@@ -212,12 +212,14 @@ class FarmerRepository {
   ) async {
     final db = await _database.database;
     final rows = await db.rawQuery(
-      'SELECT a.activity_type, '
-      '(COALESCE(SUM(a.amount_paisa), 0) + COALESCE(SUM(c.delta_paisa), 0)) AS total, '
-      'COUNT(DISTINCT a.id) AS entry_count FROM farm_activities a '
+      'SELECT activity_type, COALESCE(SUM(effective_amount), 0) AS total, '
+      'COUNT(*) AS entry_count FROM ('
+      'SELECT a.id, a.activity_type, '
+      'a.amount_paisa + COALESCE(SUM(c.delta_paisa), 0) AS effective_amount '
+      'FROM farm_activities a '
       'LEFT JOIN farm_activity_corrections c ON c.activity_id = a.id '
-      'WHERE a.season_id = ? GROUP BY a.activity_type '
-      'ORDER BY total DESC, a.activity_type ASC',
+      'WHERE a.season_id = ? GROUP BY a.id'
+      ') GROUP BY activity_type ORDER BY total DESC, activity_type ASC',
       [seasonId],
     );
     return rows.map((row) => FarmExpenseBreakdownLine(
