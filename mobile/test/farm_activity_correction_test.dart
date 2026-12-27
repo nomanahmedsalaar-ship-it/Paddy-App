@@ -92,6 +92,24 @@ void main() {
     );
     expect(original.single['amount_paisa'], 120050);
 
+    await expectLater(
+      db.update(
+        'farm_activity_corrections',
+        {'reason': 'tampered'},
+        where: 'id = ?',
+        whereArgs: [firstCorrectionId],
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.delete(
+        'farm_activity_corrections',
+        where: 'id = ?',
+        whereArgs: [firstCorrectionId],
+      ),
+      throwsA(anything),
+    );
+
     await database.close();
     await directory.delete(recursive: true);
   });
