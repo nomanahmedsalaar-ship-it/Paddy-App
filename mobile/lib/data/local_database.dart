@@ -282,6 +282,20 @@ class LocalDatabase {
       'CREATE INDEX farm_activity_corrections_activity_idx '
       'ON farm_activity_corrections(activity_id, id)',
     );
+    await db.execute('''
+      CREATE TRIGGER farm_activity_corrections_no_update
+      BEFORE UPDATE ON farm_activity_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Expense correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER farm_activity_corrections_no_delete
+      BEFORE DELETE ON farm_activity_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Expense correction history is immutable');
+      END
+    ''');
   }
 
   Future<int> insertStockMovement(StockMovementRecord movement) async {
