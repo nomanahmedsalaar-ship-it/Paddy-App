@@ -194,11 +194,15 @@ class FarmerRepository {
 
   Future<List<FarmActivity>> listActivities(int seasonId) async {
     final db = await _database.database;
-    final rows = await db.query(
-      'farm_activities',
-      where: 'season_id = ?',
-      whereArgs: [seasonId],
-      orderBy: 'occurred_on DESC, id DESC',
+    final rows = await db.rawQuery(
+      'SELECT a.*, '
+      '(a.amount_paisa + COALESCE(SUM(c.delta_paisa), 0)) AS effective_amount_paisa, '
+      'COUNT(c.id) AS correction_count '
+      'FROM farm_activities a '
+      'LEFT JOIN farm_activity_corrections c ON c.activity_id = a.id '
+      'WHERE a.season_id = ? '
+      'GROUP BY a.id ORDER BY a.occurred_on DESC, a.id DESC',
+      [seasonId],
     );
     return rows.map(FarmActivity.fromMap).toList(growable: false);
   }
@@ -208,10 +212,12 @@ class FarmerRepository {
   ) async {
     final db = await _database.database;
     final rows = await db.rawQuery(
-      'SELECT activity_type, COALESCE(SUM(amount_paisa), 0) AS total, '
-      'COUNT(*) AS entry_count FROM farm_activities '
-      'WHERE season_id = ? GROUP BY activity_type '
-      'ORDER BY total DESC, activity_type ASC',
+      'SELECT a.activity_type, '
+      'COALESCE(SUM(a.amount_paisa + COALESCE(c.delta_paisa, 0)), 0) AS total, '
+      'COUNT(DISTINCT a.id) AS entry_count FROM farm_activities a '
+      'LEFT JOIN farm_activity_corrections c ON c.activity_id = a.id '
+      'WHERE a.season_id = ? GROUP BY a.activity_type '
+      'ORDER BY total DESC, a.activity_type ASC',
       [seasonId],
     );
     return rows.map((row) => FarmExpenseBreakdownLine(
@@ -224,11 +230,70 @@ class FarmerRepository {
   Future<int> getSeasonExpensePaisa(int seasonId) async {
     final db = await _database.database;
     final rows = await db.rawQuery(
-      'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
-      'FROM farm_activities WHERE season_id = ?',
+      'SELECT COALESCE(SUM(a.amount_paisa + COALESCE(('
+      'SELECT SUM(c.delta_paisa) FROM farm_activity_corrections c '
+      'WHERE c.activity_id = a.id), 0)), 0) AS total '
+      'FROM farm_activities a WHERE a.season_id = ?',
       [seasonId],
     );
     return (rows.first['total'] as int?) ?? 0;
+  }
+
+  Future<int> correctActivityAmount({
+    required int activityId,
+    required String correctedAmount,
+    required String reason,
+  }) async {
+    final correctedPaisa = parseScaledNumber(correctedAmount, scale: 2);
+    if (correctedPaisa == null) {
+      throw ArgumentError('Naya kharcha 2 decimal places tak likhein.');
+    }
+    if (reason.trim().isEmpty) {
+      throw ArgumentError('Correction ki wajah zaroor likhein.');
+    }
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'farm_activities',
+        columns: ['id', 'amount_paisa'],
+        where: 'id = ?',
+        whereArgs: [activityId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw ArgumentError('Activity record nahi mila.');
+      final originalPaisa = rows.first['amount_paisa'] as int;
+      final corrections = await txn.rawQuery(
+        'SELECT COALESCE(SUM(delta_paisa), 0) AS delta '
+        'FROM farm_activity_corrections WHERE activity_id = ?',
+        [activityId],
+      );
+      final previousPaisa = originalPaisa + ((corrections.first['delta'] as int?) ?? 0);
+      if (correctedPaisa == previousPaisa) {
+        throw ArgumentError('Naya amount pehle wale amount jaisa hai.');
+      }
+      final delta = correctedPaisa - previousPaisa;
+      return txn.insert('farm_activity_corrections', {
+        'activity_id': activityId,
+        'previous_amount_paisa': previousPaisa,
+        'corrected_amount_paisa': correctedPaisa,
+        'delta_paisa': delta,
+        'reason': reason.trim(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<FarmActivityCorrection>> listActivityCorrections(
+    int activityId,
+  ) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'farm_activity_corrections',
+      where: 'activity_id = ?',
+      whereArgs: [activityId],
+      orderBy: 'id DESC',
+    );
+    return rows.map(FarmActivityCorrection.fromMap).toList(growable: false);
   }
 
   Future<int> addHarvest({
@@ -372,8 +437,10 @@ class FarmerRepository {
   ) async {
     final db = await _database.database;
     final expenses = await db.rawQuery(
-      'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
-      'FROM farm_activities WHERE season_id = ?',
+      'SELECT COALESCE(SUM(a.amount_paisa + COALESCE(('
+      'SELECT SUM(c.delta_paisa) FROM farm_activity_corrections c '
+      'WHERE c.activity_id = a.id), 0)), 0) AS total '
+      'FROM farm_activities a WHERE a.season_id = ?',
       [seasonId],
     );
     final income = await db.rawQuery(
