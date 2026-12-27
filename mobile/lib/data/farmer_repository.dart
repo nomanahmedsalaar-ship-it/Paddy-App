@@ -213,7 +213,7 @@ class FarmerRepository {
     final db = await _database.database;
     final rows = await db.rawQuery(
       'SELECT a.activity_type, '
-      'COALESCE(SUM(a.amount_paisa + COALESCE(c.delta_paisa, 0)), 0) AS total, '
+      '(COALESCE(SUM(a.amount_paisa), 0) + COALESCE(SUM(c.delta_paisa), 0)) AS total, '
       'COUNT(DISTINCT a.id) AS entry_count FROM farm_activities a '
       'LEFT JOIN farm_activity_corrections c ON c.activity_id = a.id '
       'WHERE a.season_id = ? GROUP BY a.activity_type '
