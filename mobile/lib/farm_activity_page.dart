@@ -39,7 +39,7 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
 
   Future<void> _refresh() async {
     setState(_reload);
-    await Future.wait([_activities, _expenseTotal]);
+    await Future.wait([_activities, _expenseTotal, _expenseBreakdown]);
   }
 
   Future<void> _addActivity() async {
@@ -110,6 +110,95 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
     amount.dispose();
     quantity.dispose();
     date.dispose();
+  }
+
+  String _amountInput(int paisa) =>
+      '${paisa ~/ 100}.${(paisa % 100).toString().padLeft(2, '0')}';
+
+  Future<void> _correctActivity(FarmActivity activity) async {
+    final amount = TextEditingController(text: _amountInput(activity.currentAmountPaisa));
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Kharcha correction #${activity.id}'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Maujooda amount: PKR ${formatPaisa(activity.currentAmountPaisa)}'),
+              TextField(
+                controller: amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Sahi total kharcha (PKR)'),
+              ),
+              TextField(
+                controller: reason,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Correction ki wajah (zaroori)'),
+              ),
+              const SizedBox(height: 8),
+              const Text('Purana record delete nahi hoga. Correction history mein dono amounts rahenge.'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Correction save karein')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctActivityAmount(
+          activityId: activity.id!,
+          correctedAmount: amount.text,
+          reason: reason.text,
+        );
+        if (!mounted) return;
+        await _refresh();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Correction save ho gayi; purana record mehfooz hai.')),
+        );
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.toString().replaceFirst('Invalid argument(s): ', ''))),
+          );
+        }
+      }
+    }
+    amount.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _showCorrectionHistory(FarmActivity activity) async {
+    final history = await widget.repository.listActivityCorrections(activity.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Correction history #${activity.id}'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is entry ki abhi koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('PKR ${formatPaisa(item.previousAmountPaisa)} → PKR ${formatPaisa(item.correctedAmountPaisa)}'),
+                    subtitle: Text('${item.reason}\n${item.createdAt}'),
+                    isThreeLine: true,
+                  )).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Band karein')),
+        ],
+      ),
+    );
   }
 
   @override
@@ -199,11 +288,28 @@ class _FarmSeasonActivityPageState extends State<FarmSeasonActivityPage> {
                     leading: Icon(_iconFor(entry.activityType)),
                     title: Text(entry.activityType),
                     subtitle: Text(
-                      "${entry.description}\n${entry.occurredOn}${entry.quantityMilli == null ? '' : ' • ${entry.quantityMilli! / 1000} ${entry.unit}'}",
+                      "${entry.description}\\n${entry.occurredOn}${entry.quantityMilli == null ? '' : ' • ${entry.quantityMilli! / 1000} ${entry.unit}'}",
                     ),
                     isThreeLine: true,
-                    trailing: Text('PKR\n${formatPaisa(entry.amountPaisa)}', textAlign: TextAlign.end),
-                  ))),
+                    onTap: () => _showCorrectionHistory(entry),
+                    trailing: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text('PKR ${formatPaisa(entry.currentAmountPaisa)}', textAlign: TextAlign.end),
+                        if (entry.correctionCount > 0)
+                          Text('${entry.correctionCount} correction(s)', style: Theme.of(context).textTheme.labelSmall),
+                        IconButton(
+                          tooltip: 'Kharcha correct karein',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints.tightFor(width: 36, height: 32),
+                          padding: EdgeInsets.zero,
+                          onPressed: () => _correctActivity(entry),
+                          icon: const Icon(Icons.edit_note),
+                        ),
+                      ],
+                    ),
+                  )))
               ],
             );
           },
