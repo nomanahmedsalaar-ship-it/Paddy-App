@@ -32,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 8,
+        version: 9,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -45,6 +45,7 @@ class LocalDatabase {
           await _createFarmerTables(db);
           await _createFarmActivitiesTable(db);
           await _createFarmHarvestTables(db);
+          await _createFarmActivityCorrectionsTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
@@ -54,6 +55,7 @@ class LocalDatabase {
           if (oldVersion < 6) await _createFarmerTables(db);
           if (oldVersion < 7) await _createFarmActivitiesTable(db);
           if (oldVersion < 8) await _createFarmHarvestTables(db);
+          if (oldVersion < 9) await _createFarmActivityCorrectionsTable(db);
         },
       ),
     );
@@ -259,6 +261,26 @@ class LocalDatabase {
     );
     await db.execute(
       'CREATE INDEX farm_income_harvest_id_idx ON farm_income(harvest_id)',
+    );
+  }
+
+  Future<void> _createFarmActivityCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE farm_activity_corrections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        activity_id INTEGER NOT NULL,
+        previous_amount_paisa INTEGER NOT NULL CHECK(previous_amount_paisa >= 0),
+        corrected_amount_paisa INTEGER NOT NULL CHECK(corrected_amount_paisa >= 0),
+        delta_paisa INTEGER NOT NULL CHECK(delta_paisa != 0),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+        created_at TEXT NOT NULL,
+        FOREIGN KEY(activity_id) REFERENCES farm_activities(id) ON DELETE RESTRICT,
+        CHECK(corrected_amount_paisa - previous_amount_paisa = delta_paisa)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_activity_corrections_activity_idx '
+      'ON farm_activity_corrections(activity_id, id)',
     );
   }
 
