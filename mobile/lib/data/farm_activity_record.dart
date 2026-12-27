@@ -9,6 +9,8 @@ class FarmActivity {
     required this.amountPaisa,
     required this.occurredOn,
     required this.createdAt,
+    this.effectiveAmountPaisa,
+    this.correctionCount = 0,
   });
 
   final int? id;
