@@ -8,7 +8,7 @@ import 'package:paddy_app/data/local_database.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
-  test('upgrades an existing version 7 database to harvest schema version 8', () async {
+  test('upgrades an existing version 7 database to expense audit schema version 9', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_migration_');
     final path = '${directory.path}/legacy_v7.db';
 
@@ -56,7 +56,8 @@ void main() {
 
     expect(names, contains('farm_harvests'));
     expect(names, contains('farm_income'));
-    expect(version.single['user_version'], 8);
+    expect(names, contains('farm_activity_corrections'));
+    expect(version.single['user_version'], 9);
 
     await db.close();
     await directory.delete(recursive: true);
