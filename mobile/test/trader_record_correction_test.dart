@@ -1,0 +1,213 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:paddy_app/data/local_database.dart';
+import 'package:paddy_app/data/party_repository.dart';
+import 'package:paddy_app/data/payment_repository.dart';
+import 'package:paddy_app/data/sale_repository.dart';
+
+void main() {
+  setUpAll(sqfliteFfiInit);
+
+  test('sale corrections append history and reverse receivable atomically', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_sale_correction_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final sales = SaleRepository(database);
+    final customerId = await parties.addParty(
+      name: 'Sale correction customer',
+      category: 'Customer',
+    );
+    final saleId = await sales.saveSale(
+      partyId: customerId,
+      buyer: 'Sale correction customer',
+      variety: 'IRRI-6',
+      quantity: '4',
+      unit: 'Maund',
+      rate: '2500',
+    );
+
+    expect(await parties.getBalancePaisa(customerId), 1000000);
+    await sales.correctTotal(
+      saleId: saleId,
+      correctedAmount: '9000',
+      reason: 'Rate entered incorrectly',
+    );
+    await sales.correctTotal(
+      saleId: saleId,
+      correctedAmount: '9500',
+      reason: 'Verified invoice',
+    );
+
+    final sale = (await sales.listSales()).single;
+    expect(sale.totalPaisa, 1000000);
+    expect(sale.currentTotalPaisa, 950000);
+    expect(sale.correctionCount, 2);
+    expect(await parties.getBalancePaisa(customerId), 950000);
+    final history = await sales.correctionHistory(saleId);
+    expect(history, hasLength(2));
+    expect(history.first['previous_value'], 900000);
+    expect(history.first['corrected_value'], 950000);
+    expect(history.first['reason'], 'Verified invoice');
+
+    final db = await database.database;
+    final original = await db.query(
+      'sales',
+      columns: ['total_paisa'],
+      where: 'id = ?',
+      whereArgs: [saleId],
+    );
+    expect(original.single['total_paisa'], 1000000);
+    await expectLater(
+      db.delete('sales', where: 'id = ?', whereArgs: [saleId]),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.update(
+        'trader_record_corrections',
+        {'reason': 'tampered'},
+        where: 'record_type = ? AND record_id = ?',
+        whereArgs: ['sale', saleId],
+      ),
+      throwsA(anything),
+    );
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
+  test('receipt correction adjusts customer balance in the opposite direction', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_payment_correction_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final payments = PaymentRepository(database);
+    final customerId = await parties.addParty(
+      name: 'Payment correction customer',
+      category: 'Customer',
+    );
+    final paymentId = await payments.savePayment(
+      partyId: customerId,
+      partyName: 'Payment correction customer',
+      direction: 'Received',
+      amount: '2500.75',
+      description: 'Cash receipt',
+    );
+    expect(await parties.getBalancePaisa(customerId), -250075);
+
+    await payments.correctAmount(
+      paymentId: paymentId,
+      correctedAmount: '2000.25',
+      reason: 'Cash count verified',
+    );
+    final payment = (await payments.listPayments()).single;
+    expect(payment.amountPaisa, 250075);
+    expect(payment.currentAmountPaisa, 200025);
+    expect(payment.correctionCount, 1);
+    expect(await parties.getBalancePaisa(customerId), -200025);
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
+  test('manual khata correction posts a compensating entry and preserves original', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_ledger_correction_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final customerId = await parties.addParty(
+      name: 'Ledger correction customer',
+      category: 'Customer',
+    );
+    final entryId = await parties.addLedgerEntry(
+      partyId: customerId,
+      description: 'Opening receivable',
+      amount: '500',
+      partyOwesUs: true,
+    );
+    expect(await parties.getBalancePaisa(customerId), 50000);
+
+    await parties.correctLedgerEntry(
+      entryId: entryId,
+      correctedAmount: '450',
+      partyOwesUs: true,
+      reason: 'Opening balance verified',
+    );
+    expect(await parties.getBalancePaisa(customerId), 45000);
+    final entries = await parties.listEntries(customerId);
+    expect(entries, hasLength(2));
+    expect(entries.first.balanceDeltaPaisa, -5000);
+    expect(entries.first.description, contains('Correction'));
+    final history = await parties.correctionHistory(entryId);
+    expect(history, hasLength(1));
+    expect(history.single['previous_value'], 50000);
+    expect(history.single['corrected_value'], 45000);
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
+  test('corrections reject missing reason, unchanged and invalid targets', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_trader_correction_validation_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final sales = SaleRepository(database);
+    final customerId = await parties.addParty(
+      name: 'Validation customer',
+      category: 'Customer',
+    );
+    final saleId = await sales.saveSale(
+      partyId: customerId,
+      buyer: 'Validation customer',
+      variety: 'IRRI-6',
+      quantity: '1',
+      unit: 'Maund',
+      rate: '1000',
+    );
+    await expectLater(
+      sales.correctTotal(
+        saleId: saleId,
+        correctedAmount: '1000',
+        reason: ' ',
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      sales.correctTotal(
+        saleId: saleId,
+        correctedAmount: '0',
+        reason: 'Void not supported',
+      ),
+      throwsArgumentError,
+    );
+    final db = await database.database;
+    await expectLater(
+      db.insert('trader_record_corrections', {
+        'record_type': 'sale',
+        'record_id': 999999,
+        'previous_value': 100,
+        'corrected_value': 200,
+        'delta': 100,
+        'reason': 'Missing sale',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }),
+      throwsA(anything),
+    );
+    expect(await parties.getBalancePaisa(customerId), 100000);
+    expect(await sales.correctionHistory(saleId), isEmpty);
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+}
