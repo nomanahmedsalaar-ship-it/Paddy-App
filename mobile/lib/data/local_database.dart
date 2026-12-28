@@ -687,7 +687,7 @@ class LocalDatabase {
       });
       await txn.insert('party_ledger_entries', {
         'party_id': partyId,
-        'description': 'Correction #$correctionId • $recordType #$recordId: \${reason.trim()}',
+        'description': 'Correction #$correctionId • $recordType #$recordId: ${reason.trim()}',
         'amount_paisa': ledgerDelta.abs(),
         'balance_delta_paisa': ledgerDelta,
         'created_at': DateTime.now().toUtc().toIso8601String(),
