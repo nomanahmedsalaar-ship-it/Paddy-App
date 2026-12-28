@@ -10,6 +10,8 @@ class SaleRecord {
     required this.totalPaisa,
     this.effectiveTotalPaisa,
     this.correctionCount = 0,
+    this.effectiveQuantityMilli,
+    this.quantityCorrectionCount = 0,
     required this.createdAt,
   });
 
@@ -23,7 +25,11 @@ class SaleRecord {
   final int totalPaisa;
   final int? effectiveTotalPaisa;
   final int correctionCount;
+  final int? effectiveQuantityMilli;
+  final int quantityCorrectionCount;
   int get currentTotalPaisa => effectiveTotalPaisa ?? totalPaisa;
+  int get currentQuantityMilli =>
+      effectiveQuantityMilli ?? (parseScaledNumber(quantity, scale: 3) ?? 0);
   final String createdAt;
 
   Map<String, Object?> toMap() => {
@@ -49,6 +55,8 @@ class SaleRecord {
         totalPaisa: map['total_paisa'] as int,
         effectiveTotalPaisa: map['effective_total_paisa'] as int?,
         correctionCount: (map['correction_count'] as int?) ?? 0,
+        effectiveQuantityMilli: map['effective_quantity_milli'] as int?,
+        quantityCorrectionCount: (map['quantity_correction_count'] as int?) ?? 0,
         createdAt: map['created_at'] as String,
       );
 }
