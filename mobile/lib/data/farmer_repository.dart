@@ -344,11 +344,14 @@ class FarmerRepository {
 
   Future<List<HarvestRecord>> listHarvests(int seasonId) async {
     final db = await _database.database;
-    final rows = await db.query(
-      'farm_harvests',
-      where: 'season_id = ?',
-      whereArgs: [seasonId],
-      orderBy: 'harvested_on DESC, id DESC',
+    final rows = await db.rawQuery(
+      'SELECT h.*, h.quantity_milli + COALESCE(SUM(c.delta), 0) '
+      'AS effective_quantity_milli, COUNT(c.id) AS correction_count '
+      'FROM farm_harvests h LEFT JOIN farm_record_corrections c '
+      "ON c.record_type = 'harvest' AND c.record_id = h.id "
+      'WHERE h.season_id = ? GROUP BY h.id '
+      'ORDER BY h.harvested_on DESC, h.id DESC',
+      [seasonId],
     );
     return rows.map(HarvestRecord.fromMap).toList(growable: false);
   }
@@ -425,13 +428,110 @@ class FarmerRepository {
 
   Future<List<FarmIncomeRecord>> listFarmIncome(int seasonId) async {
     final db = await _database.database;
-    final rows = await db.query(
-      'farm_income',
-      where: 'season_id = ?',
-      whereArgs: [seasonId],
-      orderBy: 'sale_on DESC, id DESC',
+    final rows = await db.rawQuery(
+      'SELECT i.*, i.amount_paisa + COALESCE(SUM(c.delta), 0) '
+      'AS effective_amount_paisa, COUNT(c.id) AS correction_count '
+      'FROM farm_income i LEFT JOIN farm_record_corrections c '
+      "ON c.record_type = 'income' AND c.record_id = i.id "
+      'WHERE i.season_id = ? GROUP BY i.id '
+      'ORDER BY i.sale_on DESC, i.id DESC',
+      [seasonId],
     );
     return rows.map(FarmIncomeRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> correctHarvestQuantity({
+    required int harvestId,
+    required String correctedQuantity,
+    required String reason,
+  }) async {
+    final value = parseScaledNumber(correctedQuantity, scale: 3);
+    if (value == null || value < 0) {
+      throw ArgumentError('Corrected harvest quantity zero ya positive, 3 decimals tak ho.');
+    }
+    return _correctFarmRecord(
+      recordType: 'harvest',
+      recordId: harvestId,
+      correctedValue: value,
+      reason: reason,
+    );
+  }
+
+  Future<int> correctFarmIncomeAmount({
+    required int incomeId,
+    required String correctedAmount,
+    required String reason,
+  }) async {
+    final value = parseScaledNumber(correctedAmount, scale: 2);
+    if (value == null || value < 0) {
+      throw ArgumentError('Corrected income zero ya positive, 2 decimals tak ho.');
+    }
+    return _correctFarmRecord(
+      recordType: 'income',
+      recordId: incomeId,
+      correctedValue: value,
+      reason: reason,
+    );
+  }
+
+  Future<int> _correctFarmRecord({
+    required String recordType,
+    required int recordId,
+    required int correctedValue,
+    required String reason,
+  }) async {
+    if (reason.trim().isEmpty) {
+      throw ArgumentError('Correction ki wajah zaroor likhein.');
+    }
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final table = recordType == 'harvest' ? 'farm_harvests' : 'farm_income';
+      final column = recordType == 'harvest' ? 'quantity_milli' : 'amount_paisa';
+      final rows = await txn.query(
+        table,
+        columns: [column],
+        where: 'id = ?',
+        whereArgs: [recordId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw ArgumentError('Farm record nahi mila.');
+      final original = rows.first[column] as int;
+      final corrections = await txn.rawQuery(
+        'SELECT COALESCE(SUM(delta), 0) AS total FROM farm_record_corrections '
+        'WHERE record_type = ? AND record_id = ?',
+        [recordType, recordId],
+      );
+      final previous = original + ((corrections.first['total'] as int?) ?? 0);
+      if (previous == correctedValue) {
+        throw ArgumentError('Naya amount pehle wale amount jaisa hai.');
+      }
+      return txn.insert('farm_record_corrections', {
+        'record_type': recordType,
+        'record_id': recordId,
+        'previous_value': previous,
+        'corrected_value': correctedValue,
+        'delta': correctedValue - previous,
+        'reason': reason.trim(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<FarmRecordCorrection>> listFarmRecordCorrections({
+    required String recordType,
+    required int recordId,
+  }) async {
+    if (!{'harvest', 'income'}.contains(recordType)) {
+      throw ArgumentError('Unsupported farm record type.');
+    }
+    final db = await _database.database;
+    final rows = await db.query(
+      'farm_record_corrections',
+      where: 'record_type = ? AND record_id = ?',
+      whereArgs: [recordType, recordId],
+      orderBy: 'id DESC',
+    );
+    return rows.map(FarmRecordCorrection.fromMap).toList(growable: false);
   }
 
   Future<FarmSeasonFinancialSummary> getSeasonFinancialSummary(
@@ -446,6 +546,13 @@ class FarmerRepository {
       [seasonId],
     );
     final income = await db.rawQuery(
+      'SELECT COALESCE(SUM(i.amount_paisa + COALESCE(('
+      'SELECT SUM(c.delta) FROM farm_record_corrections c '
+      "WHERE c.record_type = 'income' AND c.record_id = i.id), 0)), 0) AS total '
+      'FROM farm_income i WHERE i.season_id = ?'
+    );
+    /* legacy income aggregate replaced */
+    final incomeUnused = await db.rawQuery(
       'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
       'FROM farm_income WHERE season_id = ?',
       [seasonId],
@@ -483,9 +590,11 @@ class FarmerRepository {
     final areaMilli = seasonRows.first['area_milli'] as int;
     final areaUnit = seasonRows.first['area_unit'] as String;
     final rows = await db.rawQuery(
-      'SELECT unit, SUM(quantity_milli) AS total_quantity '
-      'FROM farm_harvests WHERE season_id = ? '
-      'GROUP BY unit ORDER BY unit',
+      'SELECT h.unit, SUM(h.quantity_milli + COALESCE(('
+      'SELECT SUM(c.delta) FROM farm_record_corrections c '
+      "WHERE c.record_type = 'harvest' AND c.record_id = h.id), 0)) "
+      'AS total_quantity FROM farm_harvests h '
+      'WHERE h.season_id = ? GROUP BY h.unit ORDER BY h.unit',
       [seasonId],
     );
     final lines = rows.map((row) {
