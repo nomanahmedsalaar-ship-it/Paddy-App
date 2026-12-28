@@ -750,7 +750,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
           TextField(
             controller: quantity,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'Correct quantity (\${sale.unit})'),
+            decoration: InputDecoration(labelText: 'Correct quantity (${sale.unit})'),
           ),
           TextField(
             controller: reason,
@@ -805,7 +805,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        '\${(previous / 1000).toStringAsFixed(3)} → \${(corrected / 1000).toStringAsFixed(3)} \${sale.unit}',
+                        '${(previous / 1000).toStringAsFixed(3)} → ${(corrected / 1000).toStringAsFixed(3)} ${sale.unit}',
                       ),
                       subtitle: Text('$reason\n$createdAt'),
                     );
