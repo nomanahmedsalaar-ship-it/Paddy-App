@@ -111,7 +111,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_purchase_quantity_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final purchases = PurchaseRepository(database);
     final purchaseId = await purchases.savePurchase(
