@@ -59,5 +59,25 @@ class SaleRepository {
   Future<List<Map<String, Object?>>> correctionHistory(int saleId) =>
       _database.listTraderRecordCorrections(recordType: 'sale', recordId: saleId);
 
+  Future<int> correctQuantity({
+    required int saleId,
+    required String correctedQuantity,
+    required String reason,
+  }) async {
+    final milli = parseScaledNumber(correctedQuantity, scale: 3);
+    if (milli == null || milli <= 0) {
+      throw ArgumentError('Corrected quantity must be positive with at most 3 decimals.');
+    }
+    return _database.correctRecordQuantity(
+      recordType: 'sale',
+      recordId: saleId,
+      correctedQuantityMilli: milli,
+      reason: reason,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> quantityCorrectionHistory(int saleId) =>
+      _database.listQuantityCorrections(recordType: 'sale', recordId: saleId);
+
   Future<void> close() => _database.close();
 }
