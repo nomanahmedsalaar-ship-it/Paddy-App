@@ -3,6 +3,7 @@
 # ruff: noqa: I001
 
 import os
+import threading
 from pathlib import Path
 from uuid import uuid4
 
@@ -299,6 +300,71 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """,
             (workspace_a, payment_id, document_id),
         )
+
+        # Two concurrent allocations must serialize on the same payment row.
+        concurrent_payment_id = uuid4()
+        concurrent_document_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number,
+                 party_id, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-CONCURRENT', %s, 100, 0, 100,
+                    'confirmed', %s, now(), %s)
+            """,
+            (concurrent_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction,
+                 amount, method, status, confirmed_by, confirmed_at,
+                 client_mutation_id)
+            VALUES (%s, %s, 'PAY-CONCURRENT', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
+            """,
+            (concurrent_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        allocation_barrier = threading.Barrier(2)
+        allocation_results: list[str] = []
+        allocation_result_lock = threading.Lock()
+
+        def concurrent_allocate(target_document_id) -> None:
+            try:
+                with psycopg.connect(database_url) as allocation_conn:
+                    allocation_barrier.wait(timeout=10)
+                    allocation_conn.execute(
+                        """
+                        INSERT INTO payment_allocations
+                            (workspace_id, payment_id, trade_document_id,
+                             allocated_amount)
+                        VALUES (%s, %s, %s, 60)
+                        """,
+                        (workspace_a, concurrent_payment_id, target_document_id),
+                    )
+                result = "committed"
+            except psycopg.errors.CheckViolation:
+                result = "rejected"
+            with allocation_result_lock:
+                allocation_results.append(result)
+
+        allocation_threads = [
+            threading.Thread(target=concurrent_allocate, args=(target_id,))
+            for target_id in (document_id, concurrent_document_id)
+        ]
+        for allocation_thread in allocation_threads:
+            allocation_thread.start()
+        for allocation_thread in allocation_threads:
+            allocation_thread.join(timeout=20)
+        assert all(not thread.is_alive() for thread in allocation_threads)
+        assert sorted(allocation_results) == ["committed", "rejected"]
+        concurrent_total = conn.execute(
+            "SELECT COALESCE(SUM(allocated_amount), 0) FROM payment_allocations "
+            "WHERE payment_id = %s",
+            (concurrent_payment_id,),
+        ).fetchone()
+        assert concurrent_total == (60,)
 
         # Stock on hand is derived from immutable, confirmed-document movements.
         unit_id, godown_id = uuid4(), uuid4()
