@@ -264,10 +264,10 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       recordType == 'harvest'
-                          ? '\${_formatMilli(item.previousValue)} → \${_formatMilli(item.correctedValue)}'
-                          : 'PKR \${formatPaisa(item.previousValue)} → PKR \${formatPaisa(item.correctedValue)}',
+                          ? '${_formatMilli(item.previousValue)} → ${_formatMilli(item.correctedValue)}'
+                          : 'PKR ${formatPaisa(item.previousValue)} → PKR ${formatPaisa(item.correctedValue)}',
                     ),
-                    subtitle: Text('\${item.reason}\\n\${item.createdAt}'),
+                    subtitle: Text('${item.reason}\n${item.createdAt}'),
                   )).toList(),
                 ),
         ),
@@ -368,8 +368,8 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
             else
               ...data.harvests.map((record) => Card(child: ListTile(
                 leading: const Icon(Icons.grass),
-                title: Text('\${_formatMilli(record.effectiveQuantityMilli ?? record.quantityMilli)} \${record.unit}'),
-                subtitle: Text('\${record.harvestedOn}\${record.quality.isEmpty ? '' : ' • \${record.quality}'}\${record.notes.isEmpty ? '' : '\\n\${record.notes}'}\${record.correctionCount == 0 ? '' : '\\n\${record.correctionCount} correction(s)'}'),
+                title: Text('${_formatMilli(record.effectiveQuantityMilli ?? record.quantityMilli)} ${record.unit}'),
+                subtitle: Text('${record.harvestedOn}${record.quality.isEmpty ? '' : ' • ${record.quality}'}${record.notes.isEmpty ? '' : '\n${record.notes}'}${record.correctionCount == 0 ? '' : '\n${record.correctionCount} correction(s)'}'),
                 isThreeLine: true,
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) {
@@ -389,8 +389,8 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
             else
               ...data.income.map((record) => Card(child: ListTile(
                 leading: const Icon(Icons.payments),
-                title: Text('PKR \${formatPaisa(record.effectiveAmountPaisa ?? record.amountPaisa)}'),
-                subtitle: Text('\${record.description}\${record.buyer.isEmpty ? '' : ' • \${record.buyer}'}\\n\${record.saleOn}\${record.quantityMilli == null ? '' : ' • \${_formatMilli(record.quantityMilli!)} \${record.unit}'}\${record.correctionCount == 0 ? '' : '\\n\${record.correctionCount} correction(s)'}'),
+                title: Text('PKR ${formatPaisa(record.effectiveAmountPaisa ?? record.amountPaisa)}'),
+                subtitle: Text('${record.description}${record.buyer.isEmpty ? '' : ' • ${record.buyer}'}\n${record.saleOn}${record.quantityMilli == null ? '' : ' • ${_formatMilli(record.quantityMilli!)} ${record.unit}'}${record.correctionCount == 0 ? '' : '\n${record.correctionCount} correction(s)'}'),
                 isThreeLine: true,
                 trailing: PopupMenuButton<String>(
                   onSelected: (value) {
