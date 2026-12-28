@@ -148,6 +148,15 @@ void main() {
       throwsA(anything),
     );
     await expectLater(
+      db.update(
+        'purchases',
+        {'quantity': '9'},
+        where: 'id = ?',
+        whereArgs: [purchaseId],
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
       purchases.correctQuantity(
         purchaseId: purchaseId,
         correctedQuantity: '8.5',
