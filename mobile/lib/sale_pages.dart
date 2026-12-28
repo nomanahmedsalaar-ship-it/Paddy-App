@@ -143,7 +143,7 @@ class _SaleRegisterPageState extends State<SaleRegisterPage> {
                 final sale = sales[index];
                 final correctionLabel = sale.correctionCount + sale.quantityCorrectionCount == 0
                     ? ''
-                    : '\n${sale.correctionCount + sale.quantityCorrectionCount} correction(s)';
+                    : '\n${sale.correctionCount} amount, ${sale.quantityCorrectionCount} quantity correction(s)';
                 return Card(
                   child: ListTile(
                     title: Text(sale.buyer,
