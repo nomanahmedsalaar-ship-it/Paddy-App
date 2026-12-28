@@ -13,6 +13,10 @@ on:
       - "mobile/**"
       - ".github/workflows/android-apk.yml"
 
+concurrency:
+  group: android-quality-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
