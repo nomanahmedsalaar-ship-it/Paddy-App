@@ -258,6 +258,111 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
     if (added == true && mounted) setState(_reload);
   }
 
+  Future<void> _correctEntry(PartyLedgerEntry entry) async {
+    final current = await widget.repository.getEffectiveLedgerDeltaPaisa(entry.id!);
+    if (!mounted) return;
+    final amount = TextEditingController(text: formatPaisa(current.abs()));
+    final reason = TextEditingController();
+    bool partyOwesUs = current >= 0;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: const Text('Khata entry correction'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<bool>(
+              initialValue: partyOwesUs,
+              decoration: const InputDecoration(labelText: 'Hisaab ki qisam'),
+              items: const [
+                DropdownMenuItem(value: true, child: Text('Party se lenay hain')),
+                DropdownMenuItem(value: false, child: Text('Party ko denay hain')),
+              ],
+              onChanged: (value) {
+                if (value != null) updateDialog(() => partyOwesUs = value);
+              },
+            ),
+            TextField(
+              controller: amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Correct amount (PKR)'),
+            ),
+            TextField(
+              controller: reason,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Correction reason (required)'),
+            ),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save correction'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctLedgerEntry(
+          entryId: entry.id!,
+          correctedAmount: amount.text,
+          partyOwesUs: partyOwesUs,
+          reason: reason.text,
+        );
+        if (mounted) setState(_reload);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Correction save nahi hui: $error')),
+          );
+        }
+      }
+    }
+    amount.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _history(PartyLedgerEntry entry) async {
+    final history = await widget.repository.correctionHistory(entry.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Khata correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is entry ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'PKR \${formatPaisa((item['previous_value'] as int).abs())} → '
+                      'PKR \${formatPaisa((item['corrected_value'] as int).abs())}',
+                    ),
+                    subtitle: Text(
+                      '\${(item['previous_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'} → '
+                      '\${(item['corrected_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'}\n'
+                      '\${item['reason']}\n\${item['created_at']}',
+                    ),
+                  )).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(widget.party.name)),
@@ -288,7 +393,7 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                     trailing: Text(
                       snapshot.connectionState == ConnectionState.waiting
                           ? '—'
-                          : 'PKR ${formatPaisa(value.abs())}',
+                          : 'PKR \${formatPaisa(value.abs())}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -326,9 +431,24 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                                 ? 'Party se lenay hain'
                                 : 'Party ko denay hain',
                           ),
-                          trailing: Text(
-                            'PKR ${formatPaisa(entry.amountPaisa)}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'PKR \${formatPaisa(entry.amountPaisa)}',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'correct') _correctEntry(entry);
+                                  if (value == 'history') _history(entry);
+                                },
+                                itemBuilder: (context) => const [
+                                  PopupMenuItem(value: 'correct', child: Text('Correct Khata entry')),
+                                  PopupMenuItem(value: 'history', child: Text('Correction history')),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       );
