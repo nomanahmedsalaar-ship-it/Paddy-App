@@ -106,7 +106,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('PKR 24,000.00'), findsOneWidget);
-    expect(find.text('1 correction(s)'), findsOneWidget);
+    expect(find.text('1 amount, 0 quantity correction(s)'), findsOneWidget);
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
