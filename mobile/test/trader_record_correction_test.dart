@@ -14,7 +14,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_sale_correction_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final parties = PartyRepository(database);
     final sales = SaleRepository(database);
@@ -84,7 +84,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_payment_correction_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final parties = PartyRepository(database);
     final payments = PaymentRepository(database);
@@ -120,7 +120,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_ledger_correction_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final parties = PartyRepository(database);
     final customerId = await parties.addParty(
@@ -159,7 +159,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_trader_correction_validation_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final parties = PartyRepository(database);
     final sales = SaleRepository(database);
