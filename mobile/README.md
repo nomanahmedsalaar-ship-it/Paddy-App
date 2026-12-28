@@ -37,10 +37,11 @@ The current development build includes:
 - Category-wise season expense summaries and correction of an activity's final amount without overwriting its original entry; every correction stores the previous amount, new amount, reason, and timestamp in an append-only audit table protected against update/delete.
 - Harvest register for paidawar quantity, Maund/Kg/Bora unit, quality, notes, and harvest date.
 - Separate crop-sale income register with buyer, amount, optional sold quantity, and date; season net result is calculated as recorded income minus recorded activity expenses using integer paisa.
+- Harvest quantity and farm-income corrections use append-only history with previous value, corrected value, mandatory reason, and timestamp; original records remain unchanged and effective values feed yield and financial summaries.
 - Harvest yield, recorded income, recorded expenses, and net result are also shown per field Acre or Hectare; yield stays separated by Maund/Kg/Bora and unlike units are never silently converted or combined.
 - Database schema versioning and upgrade paths for purchase, party, sales, payment, stock, farmer, and crop-activity tables.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, complete income correction workflow, field-wise cost allocation, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, corrections for trader sales, payments, and party-ledger entries, field-wise cost allocation, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
