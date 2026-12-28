@@ -171,6 +171,113 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
     date.dispose();
   }
 
+  Future<void> _correctHarvest(HarvestRecord record) async {
+    final quantity = TextEditingController(
+      text: _formatMilli(record.effectiveQuantityMilli ?? record.quantityMilli),
+    );
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Harvest quantity correction'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Correct quantity')),
+          TextField(controller: reason, maxLines: 2, decoration: const InputDecoration(labelText: 'Correction reason (required)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save correction')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctHarvestQuantity(
+          harvestId: record.id!,
+          correctedQuantity: quantity.text,
+          reason: reason.text,
+        );
+        if (mounted) await _refresh();
+      } catch (error) {
+        if (mounted) _showError(error);
+      }
+    }
+    quantity.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _correctIncome(FarmIncomeRecord record) async {
+    final amount = TextEditingController(
+      text: formatPaisa(record.effectiveAmountPaisa ?? record.amountPaisa),
+    );
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Income amount correction'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Correct income (PKR)')),
+          TextField(controller: reason, maxLines: 2, decoration: const InputDecoration(labelText: 'Correction reason (required)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save correction')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctFarmIncomeAmount(
+          incomeId: record.id!,
+          correctedAmount: amount.text,
+          reason: reason.text,
+        );
+        if (mounted) await _refresh();
+      } catch (error) {
+        if (mounted) _showError(error);
+      }
+    }
+    amount.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _showCorrectionHistory({
+    required String recordType,
+    required int recordId,
+  }) async {
+    final history = await widget.repository.listFarmRecordCorrections(
+      recordType: recordType,
+      recordId: recordId,
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is record ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      recordType == 'harvest'
+                          ? '\${_formatMilli(item.previousValue)} → \${_formatMilli(item.correctedValue)}'
+                          : 'PKR \${formatPaisa(item.previousValue)} → PKR \${formatPaisa(item.correctedValue)}',
+                    ),
+                    subtitle: Text('\${item.reason}\\n\${item.createdAt}'),
+                  )).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   void _showError(Object error) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(error.toString().replaceFirst('Invalid argument(s): ', '')),
@@ -261,9 +368,19 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
             else
               ...data.harvests.map((record) => Card(child: ListTile(
                 leading: const Icon(Icons.grass),
-                title: Text('${_formatMilli(record.quantityMilli)} ${record.unit}'),
-                subtitle: Text('${record.harvestedOn}${record.quality.isEmpty ? '' : ' • ${record.quality}'}${record.notes.isEmpty ? '' : '\n${record.notes}'}'),
-                isThreeLine: record.notes.isNotEmpty,
+                title: Text('\${_formatMilli(record.effectiveQuantityMilli ?? record.quantityMilli)} \${record.unit}'),
+                subtitle: Text('\${record.harvestedOn}\${record.quality.isEmpty ? '' : ' • \${record.quality}'}\${record.notes.isEmpty ? '' : '\\n\${record.notes}'}\${record.correctionCount == 0 ? '' : '\\n\${record.correctionCount} correction(s)'}'),
+                isThreeLine: true,
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'correct') _correctHarvest(record);
+                    if (value == 'history') _showCorrectionHistory(recordType: 'harvest', recordId: record.id!);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'correct', child: Text('Correct quantity')),
+                    PopupMenuItem(value: 'history', child: Text('Correction history')),
+                  ],
+                ),
               ))),
             const SizedBox(height: 16),
             const Text('Income records', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
@@ -272,9 +389,19 @@ class _FarmSeasonHarvestPageState extends State<FarmSeasonHarvestPage> {
             else
               ...data.income.map((record) => Card(child: ListTile(
                 leading: const Icon(Icons.payments),
-                title: Text('PKR ${formatPaisa(record.amountPaisa)}'),
-                subtitle: Text('${record.description}${record.buyer.isEmpty ? '' : ' • ${record.buyer}'}\n${record.saleOn}${record.quantityMilli == null ? '' : ' • ${_formatMilli(record.quantityMilli!)} ${record.unit}'}'),
+                title: Text('PKR \${formatPaisa(record.effectiveAmountPaisa ?? record.amountPaisa)}'),
+                subtitle: Text('\${record.description}\${record.buyer.isEmpty ? '' : ' • \${record.buyer}'}\\n\${record.saleOn}\${record.quantityMilli == null ? '' : ' • \${_formatMilli(record.quantityMilli!)} \${record.unit}'}\${record.correctionCount == 0 ? '' : '\\n\${record.correctionCount} correction(s)'}'),
                 isThreeLine: true,
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'correct') _correctIncome(record);
+                    if (value == 'history') _showCorrectionHistory(recordType: 'income', recordId: record.id!);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'correct', child: Text('Correct income')),
+                    PopupMenuItem(value: 'history', child: Text('Correction history')),
+                  ],
+                ),
               ))),
           ],
         );
