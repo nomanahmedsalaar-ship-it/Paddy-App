@@ -431,7 +431,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('8.500 Maund'), findsOneWidget);
-    expect(find.text('1 correction(s)'), findsOneWidget);
+    expect(find.text('1 amount, 1 quantity correction(s)'), findsOneWidget);
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Quantity correction history'));
