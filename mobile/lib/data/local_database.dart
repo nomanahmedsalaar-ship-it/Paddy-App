@@ -32,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 10,
+        version: 11,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -47,6 +47,7 @@ class LocalDatabase {
           await _createFarmHarvestTables(db);
           await _createFarmActivityCorrectionsTable(db);
           await _createFarmRecordCorrectionsTable(db);
+          await _createTraderRecordCorrectionsTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
@@ -58,6 +59,7 @@ class LocalDatabase {
           if (oldVersion < 8) await _createFarmHarvestTables(db);
           if (oldVersion < 9) await _createFarmActivityCorrectionsTable(db);
           if (oldVersion < 10) await _createFarmRecordCorrectionsTable(db);
+          if (oldVersion < 11) await _createTraderRecordCorrectionsTable(db);
         },
       ),
     );
@@ -368,6 +370,87 @@ class LocalDatabase {
     ''');
   }
 
+  Future<void> _createTraderRecordCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE trader_record_corrections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_type TEXT NOT NULL CHECK(record_type IN ('sale', 'payment', 'ledger')),
+        record_id INTEGER NOT NULL,
+        previous_value INTEGER NOT NULL,
+        corrected_value INTEGER NOT NULL,
+        delta INTEGER NOT NULL CHECK(delta != 0),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+        created_at TEXT NOT NULL,
+        CHECK(corrected_value - previous_value = delta)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX trader_record_corrections_record_idx '
+      'ON trader_record_corrections(record_type, record_id, id)',
+    );
+    await db.execute('''
+      CREATE TRIGGER trader_record_corrections_target_exists
+      BEFORE INSERT ON trader_record_corrections
+      WHEN (NEW.record_type = 'sale' AND NOT EXISTS (
+        SELECT 1 FROM sales WHERE id = NEW.record_id
+      )) OR (NEW.record_type = 'payment' AND NOT EXISTS (
+        SELECT 1 FROM payments WHERE id = NEW.record_id
+      )) OR (NEW.record_type = 'ledger' AND NOT EXISTS (
+        SELECT 1 FROM party_ledger_entries WHERE id = NEW.record_id
+      ))
+      BEGIN
+        SELECT RAISE(ABORT, 'Trader correction target does not exist');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER trader_record_corrections_no_update
+      BEFORE UPDATE ON trader_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Trader correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER trader_record_corrections_no_delete
+      BEFORE DELETE ON trader_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Trader correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER sales_with_corrections_no_delete
+      BEFORE DELETE ON sales
+      WHEN EXISTS (
+        SELECT 1 FROM trader_record_corrections
+        WHERE record_type = 'sale' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Sale with correction history cannot be deleted');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER payments_with_corrections_no_delete
+      BEFORE DELETE ON payments
+      WHEN EXISTS (
+        SELECT 1 FROM trader_record_corrections
+        WHERE record_type = 'payment' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Payment with correction history cannot be deleted');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER ledger_with_corrections_no_delete
+      BEFORE DELETE ON party_ledger_entries
+      WHEN EXISTS (
+        SELECT 1 FROM trader_record_corrections
+        WHERE record_type = 'ledger' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Ledger entry with correction history cannot be deleted');
+      END
+    ''');
+  }
+
   Future<int> insertStockMovement(StockMovementRecord movement) async {
     final db = await database;
     final values = movement.toMap()..remove('id');
@@ -386,7 +469,14 @@ class LocalDatabase {
 
   Future<List<PaymentRecord>> getPayments() async {
     final db = await database;
-    final rows = await db.query('payments', orderBy: 'id DESC');
+    final rows = await db.rawQuery(
+      'SELECT p.*, p.amount_paisa + COALESCE(('
+      "SELECT SUM(c.delta) FROM trader_record_corrections c "
+      "WHERE c.record_type = 'payment' AND c.record_id = p.id), 0) "
+      'AS effective_amount_paisa, (SELECT COUNT(*) FROM trader_record_corrections c '
+      "WHERE c.record_type = 'payment' AND c.record_id = p.id) AS correction_count "
+      'FROM payments p ORDER BY p.id DESC',
+    );
     return rows.map(PaymentRecord.fromMap).toList(growable: false);
   }
 
@@ -490,7 +580,14 @@ class LocalDatabase {
 
   Future<List<SaleRecord>> getSales() async {
     final db = await database;
-    final rows = await db.query('sales', orderBy: 'id DESC');
+    final rows = await db.rawQuery(
+      'SELECT s.*, s.total_paisa + COALESCE(('
+      "SELECT SUM(c.delta) FROM trader_record_corrections c "
+      "WHERE c.record_type = 'sale' AND c.record_id = s.id), 0) "
+      'AS effective_total_paisa, (SELECT COUNT(*) FROM trader_record_corrections c '
+      "WHERE c.record_type = 'sale' AND c.record_id = s.id) AS correction_count "
+      'FROM sales s ORDER BY s.id DESC',
+    );
     return rows.map(SaleRecord.fromMap).toList(growable: false);
   }
 
@@ -527,6 +624,92 @@ class LocalDatabase {
       );
       return saleId;
     });
+  }
+
+  Future<int> correctTraderRecord({
+    required String recordType,
+    required int recordId,
+    required int correctedValue,
+    required String reason,
+  }) async {
+    if (!{'sale', 'payment', 'ledger'}.contains(recordType)) {
+      throw ArgumentError('Unsupported trader record type.');
+    }
+    if (reason.trim().isEmpty) {
+      throw ArgumentError('Correction reason is required.');
+    }
+    if (recordType != 'ledger' && correctedValue <= 0) {
+      throw ArgumentError('Corrected sale/payment amount must be positive.');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final table = recordType == 'sale'
+          ? 'sales'
+          : recordType == 'payment'
+              ? 'payments'
+              : 'party_ledger_entries';
+      final column = recordType == 'sale'
+          ? 'total_paisa'
+          : recordType == 'payment'
+              ? 'amount_paisa'
+              : 'balance_delta_paisa';
+      final rows = await txn.query(
+        table,
+        columns: recordType == 'payment' ? [column, 'party_id', 'direction'] : [column, 'party_id'],
+        where: 'id = ?',
+        whereArgs: [recordId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw ArgumentError('Trader record not found.');
+      final original = rows.first[column] as int;
+      final correctionRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(delta), 0) AS total '
+        'FROM trader_record_corrections WHERE record_type = ? AND record_id = ?',
+        [recordType, recordId],
+      );
+      final previous = original + ((correctionRows.first['total'] as int?) ?? 0);
+      if (previous == correctedValue) {
+        throw ArgumentError('Corrected value is unchanged.');
+      }
+      final delta = correctedValue - previous;
+      final partyId = rows.first['party_id'] as int;
+      final ledgerDelta = recordType == 'payment'
+          ? (rows.first['direction'] == 'Received' ? -delta : delta)
+          : delta;
+      final correctionId = await txn.insert('trader_record_corrections', {
+        'record_type': recordType,
+        'record_id': recordId,
+        'previous_value': previous,
+        'corrected_value': correctedValue,
+        'delta': delta,
+        'reason': reason.trim(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await txn.insert('party_ledger_entries', {
+        'party_id': partyId,
+        'description': 'Correction #$correctionId • $recordType #$recordId: \${reason.trim()}',
+        'amount_paisa': ledgerDelta.abs(),
+        'balance_delta_paisa': ledgerDelta,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      return correctionId;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> listTraderRecordCorrections({
+    required String recordType,
+    required int recordId,
+  }) async {
+    if (!{'sale', 'payment', 'ledger'}.contains(recordType)) {
+      throw ArgumentError('Unsupported trader record type.');
+    }
+    final db = await database;
+    return db.query(
+      'trader_record_corrections',
+      where: 'record_type = ? AND record_id = ?',
+      whereArgs: [recordType, recordId],
+      orderBy: 'id DESC',
+    );
   }
 
   Future<void> close() async {
