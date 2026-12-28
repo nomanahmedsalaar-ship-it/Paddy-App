@@ -109,7 +109,7 @@ void main() {
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Correction history'));
+    await tester.tap(find.text('Amount correction history'));
     await tester.pumpAndSettle();
     expect(find.text('Kharid correction history'), findsOneWidget);
     expect(find.textContaining('Supplier invoice checked'), findsOneWidget);
