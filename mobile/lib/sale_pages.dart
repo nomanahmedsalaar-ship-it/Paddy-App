@@ -151,7 +151,7 @@ class _SaleRegisterPageState extends State<SaleRegisterPage> {
                     subtitle: Text(
                       '${sale.variety} • ${(sale.currentQuantityMilli / 1000).toStringAsFixed(3)} ${sale.unit} × PKR ${sale.rate}$correctionLabel',
                     ),
-                    isThreeLine: sale.correctionCount > 0,
+                    isThreeLine: sale.correctionCount + sale.quantityCorrectionCount > 0,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
