@@ -39,9 +39,9 @@ class LocalDatabase {
         onCreate: (db, version) async {
           await _createPurchaseTable(db);
           await _createPurchaseRecordCorrectionsTable(db);
-          await _createQuantityCorrectionsTable(db);
           await _createPartyTables(db);
           await _createSalesTable(db);
+          await _createQuantityCorrectionsTable(db);
           await _createPaymentsTable(db);
           await _createStockMovementsTable(db);
           await _createFarmerTables(db);
