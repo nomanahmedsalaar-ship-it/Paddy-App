@@ -560,9 +560,8 @@ class LocalDatabase {
 
   Future<int> insertPartyLedgerEntry(PartyLedgerEntry entry) async {
     final db = await database;
-    final values = entry.toMap()
-      ..remove('id')
-      ..['source_type'] = 'manual';
+    final values = entry.toMap()..remove('id');
+    values['source_type'] = 'manual';
     return db.insert('party_ledger_entries', values,
         conflictAlgorithm: ConflictAlgorithm.abort);
   }
