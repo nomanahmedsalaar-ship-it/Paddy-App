@@ -371,6 +371,12 @@ class LocalDatabase {
   }
 
   Future<void> _createTraderRecordCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute(
+      "ALTER TABLE party_ledger_entries ADD COLUMN source_type TEXT NOT NULL DEFAULT 'manual'",
+    );
+    await db.execute(
+      'ALTER TABLE party_ledger_entries ADD COLUMN source_id INTEGER',
+    );
     await db.execute('''
       CREATE TABLE trader_record_corrections (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -655,12 +661,19 @@ class LocalDatabase {
               : 'balance_delta_paisa';
       final rows = await txn.query(
         table,
-        columns: recordType == 'payment' ? [column, 'party_id', 'direction'] : [column, 'party_id'],
+        columns: recordType == 'payment'
+            ? [column, 'party_id', 'direction']
+            : recordType == 'ledger'
+                ? [column, 'party_id', 'source_type']
+                : [column, 'party_id'],
         where: 'id = ?',
         whereArgs: [recordId],
         limit: 1,
       );
       if (rows.isEmpty) throw ArgumentError('Trader record not found.');
+      if (recordType == 'ledger' && rows.first['source_type'] != 'manual') {
+        throw ArgumentError('Only manual Khata entries can be corrected here.');
+      }
       final original = rows.first[column] as int;
       final correctionRows = await txn.rawQuery(
         'SELECT COALESCE(SUM(delta), 0) AS total '
@@ -690,6 +703,8 @@ class LocalDatabase {
         'description': 'Correction #$correctionId • $recordType #$recordId: ${reason.trim()}',
         'amount_paisa': ledgerDelta.abs(),
         'balance_delta_paisa': ledgerDelta,
+        'source_type': 'correction',
+        'source_id': correctionId,
         'created_at': DateTime.now().toUtc().toIso8601String(),
       });
       return correctionId;
