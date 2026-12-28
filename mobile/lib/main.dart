@@ -680,7 +680,7 @@ class _PurchaseRegisterPageState extends State<PurchaseRegisterPage> {
           TextField(
             controller: quantity,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'Correct quantity (\${record.unit})'),
+            decoration: InputDecoration(labelText: 'Correct quantity (${record.unit})'),
           ),
           TextField(
             controller: reason,
@@ -735,7 +735,7 @@ class _PurchaseRegisterPageState extends State<PurchaseRegisterPage> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        '\${(previous / 1000).toStringAsFixed(3)} → \${(corrected / 1000).toStringAsFixed(3)} \${record.unit}',
+                        '${(previous / 1000).toStringAsFixed(3)} → ${(corrected / 1000).toStringAsFixed(3)} ${record.unit}',
                       ),
                       subtitle: Text('$reason\n$createdAt'),
                     );
