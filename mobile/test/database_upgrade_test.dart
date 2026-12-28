@@ -8,7 +8,7 @@ import 'package:paddy_app/data/local_database.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
-  test('upgrades an existing version 7 database to purchase correction schema version 12', () async {
+  test('upgrades an existing version 7 database to quantity correction schema version 13', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_migration_');
     final path = '${directory.path}/legacy_v7.db';
 
@@ -131,6 +131,7 @@ void main() {
     expect(names, contains('farm_record_corrections'));
     expect(names, contains('trader_record_corrections'));
     expect(names, contains('purchase_record_corrections'));
+    expect(names, contains('quantity_corrections'));
     expect(ledgerColumnNames, contains('source_type'));
     expect(ledgerColumnNames, contains('source_id'));
     final legacyLedger = await db.query(
@@ -153,7 +154,7 @@ void main() {
       [legacyPurchaseId],
     );
     expect(legacyPurchaseRows.single['effective_total_paisa'], 500000);
-    expect(version.single['user_version'], 12);
+    expect(version.single['user_version'], 13);
 
     await db.close();
     await directory.delete(recursive: true);
