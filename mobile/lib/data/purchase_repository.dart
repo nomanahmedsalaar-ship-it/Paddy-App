@@ -32,5 +32,26 @@ class PurchaseRepository {
 
   Future<List<PurchaseRecord>> listPurchases() => _database.getPurchases();
 
+  Future<int> correctTotal({
+    required int purchaseId,
+    required String correctedAmount,
+    required String reason,
+  }) async {
+    final paisa = parseScaledNumber(correctedAmount, scale: 2);
+    if (paisa == null || paisa <= 0) {
+      throw ArgumentError(
+        'Corrected purchase amount must be positive with at most 2 decimals.',
+      );
+    }
+    return _database.correctPurchaseTotal(
+      purchaseId: purchaseId,
+      correctedValue: paisa,
+      reason: reason,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> correctionHistory(int purchaseId) =>
+      _database.listPurchaseCorrections(purchaseId);
+
   Future<void> close() => _database.close();
 }
