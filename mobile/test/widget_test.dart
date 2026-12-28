@@ -74,6 +74,48 @@ void main() {
     expect(records.single.totalPaisa, 2500000);
   });
 
+  testWidgets('purchase register corrects total and shows immutable history',
+      (tester) async {
+    await repository.savePurchase(
+      supplier: 'Ali Supplier',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: PurchaseRegisterPage(repository: repository),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correct purchase amount'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correct total (PKR)'),
+      '24000',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correction reason (required)'),
+      'Supplier invoice checked',
+    );
+    await tester.tap(find.text('Save correction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PKR 24,000.00'), findsOneWidget);
+    expect(find.text('1 correction(s)'), findsOneWidget);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correction history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kharid correction history'), findsOneWidget);
+    expect(find.textContaining('Supplier invoice checked'), findsOneWidget);
+    expect(find.textContaining('PKR 25,000.00 → PKR 24,000.00'), findsOneWidget);
+  });
+
   testWidgets('shows trader and farmer workspaces', (tester) async {
     await tester.pumpWidget(PaddyApp(purchaseRepository: repository, partyRepository: partyRepository));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
