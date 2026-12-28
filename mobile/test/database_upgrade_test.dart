@@ -87,6 +87,15 @@ void main() {
         },
       ),
     );
+    final legacyPurchaseId = await legacy.insert('purchases', {
+      'supplier': 'Old Supplier',
+      'variety': 'IRRI-6',
+      'quantity': '2',
+      'unit': 'Maund',
+      'rate': '2500',
+      'total_paisa': 500000,
+      'created_at': '2026-01-01T00:00:00Z',
+    });
     final legacyPartyId = await legacy.insert('parties', {
       'name': 'Legacy party',
       'phone': '',
@@ -131,6 +140,19 @@ void main() {
       whereArgs: [legacyLedgerId],
     );
     expect(legacyLedger.single['source_type'], 'legacy');
+    final legacyPurchaseCorrections = await db.query(
+      'purchase_record_corrections',
+      where: 'purchase_id = ?',
+      whereArgs: [legacyPurchaseId],
+    );
+    expect(legacyPurchaseCorrections, isEmpty);
+    final legacyPurchaseRows = await db.rawQuery(
+      'SELECT total_paisa + COALESCE((SELECT SUM(delta) '
+      'FROM purchase_record_corrections WHERE purchase_id = purchases.id), 0) '
+      'AS effective_total_paisa FROM purchases WHERE id = ?',
+      [legacyPurchaseId],
+    );
+    expect(legacyPurchaseRows.single['effective_total_paisa'], 500000);
     expect(version.single['user_version'], 12);
 
     await db.close();
