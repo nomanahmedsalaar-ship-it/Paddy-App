@@ -32,12 +32,13 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 11,
+        version: 12,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
           await _createPurchaseTable(db);
+          await _createPurchaseRecordCorrectionsTable(db);
           await _createPartyTables(db);
           await _createSalesTable(db);
           await _createPaymentsTable(db);
@@ -60,6 +61,7 @@ class LocalDatabase {
           if (oldVersion < 9) await _createFarmActivityCorrectionsTable(db);
           if (oldVersion < 10) await _createFarmRecordCorrectionsTable(db);
           if (oldVersion < 11) await _createTraderRecordCorrectionsTable(db);
+          if (oldVersion < 12) await _createPurchaseRecordCorrectionsTable(db);
         },
       ),
     );
@@ -82,6 +84,51 @@ class LocalDatabase {
     await db.execute(
       'CREATE INDEX purchases_created_at_idx ON purchases(created_at)',
     );
+  }
+
+  Future<void> _createPurchaseRecordCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE purchase_record_corrections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        purchase_id INTEGER NOT NULL,
+        previous_value INTEGER NOT NULL,
+        corrected_value INTEGER NOT NULL CHECK(corrected_value > 0),
+        delta INTEGER NOT NULL CHECK(delta != 0),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+        created_at TEXT NOT NULL,
+        CHECK(corrected_value - previous_value = delta),
+        FOREIGN KEY(purchase_id) REFERENCES purchases(id) ON DELETE RESTRICT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX purchase_record_corrections_purchase_idx '
+      'ON purchase_record_corrections(purchase_id, id)',
+    );
+    await db.execute('''
+      CREATE TRIGGER purchase_record_corrections_no_update
+      BEFORE UPDATE ON purchase_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Purchase correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER purchase_record_corrections_no_delete
+      BEFORE DELETE ON purchase_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Purchase correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER purchases_with_corrections_no_update
+      BEFORE UPDATE ON purchases
+      WHEN EXISTS (
+        SELECT 1 FROM purchase_record_corrections
+        WHERE purchase_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Purchase with correction history cannot be changed');
+      END
+    ''');
   }
 
   Future<void> _createPartyTables(DatabaseExecutor db) async {
@@ -541,8 +588,67 @@ class LocalDatabase {
 
   Future<List<PurchaseRecord>> getPurchases() async {
     final db = await database;
-    final rows = await db.query('purchases', orderBy: 'id DESC');
+    final rows = await db.rawQuery(
+      'SELECT p.*, p.total_paisa + COALESCE(('
+      'SELECT SUM(c.delta) FROM purchase_record_corrections c '
+      'WHERE c.purchase_id = p.id), 0) AS effective_total_paisa, '
+      '(SELECT COUNT(*) FROM purchase_record_corrections c '
+      'WHERE c.purchase_id = p.id) AS correction_count '
+      'FROM purchases p ORDER BY p.id DESC',
+    );
     return rows.map(PurchaseRecord.fromMap).toList(growable: false);
+  }
+
+  Future<int> correctPurchaseTotal({
+    required int purchaseId,
+    required int correctedValue,
+    required String reason,
+  }) async {
+    if (correctedValue <= 0 || reason.trim().isEmpty) {
+      throw ArgumentError('A positive total and correction reason are required.');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'purchases',
+        columns: ['total_paisa'],
+        where: 'id = ?',
+        whereArgs: [purchaseId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw ArgumentError('Purchase record not found.');
+      final original = rows.first['total_paisa'] as int;
+      final prior = await txn.rawQuery(
+        'SELECT COALESCE(SUM(delta), 0) AS total '
+        'FROM purchase_record_corrections WHERE purchase_id = ?',
+        [purchaseId],
+      );
+      final previous = original + ((prior.first['total'] as int?) ?? 0);
+      if (previous == correctedValue) {
+        throw ArgumentError('Corrected purchase total is unchanged.');
+      }
+      final delta = correctedValue - previous;
+      return txn.insert('purchase_record_corrections', {
+        'purchase_id': purchaseId,
+        'previous_value': previous,
+        'corrected_value': correctedValue,
+        'delta': delta,
+        'reason': reason.trim(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<Map<String, Object?>>> listPurchaseCorrections(
+    int purchaseId,
+  ) async {
+    final db = await database;
+    return db.query(
+      'purchase_record_corrections',
+      where: 'purchase_id = ?',
+      whereArgs: [purchaseId],
+      orderBy: 'id DESC',
+    );
   }
 
   Future<int> insertParty(PartyRecord party) async {
