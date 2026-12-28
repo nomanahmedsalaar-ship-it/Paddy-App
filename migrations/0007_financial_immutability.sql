@@ -17,6 +17,17 @@ BEGIN
         END IF;
 
     ELSIF TG_TABLE_NAME = 'journal_lines' THEN
+        IF TG_OP = 'INSERT' THEN
+            SELECT status INTO parent_status
+            FROM journal_entries
+            WHERE id = NEW.journal_entry_id;
+            IF parent_status IN ('posted', 'reversed') THEN
+                RAISE EXCEPTION 'Lines cannot be inserted into a posted journal entry'
+                    USING ERRCODE = '55000';
+            END IF;
+            RETURN NEW;
+        END IF;
+
         SELECT status INTO parent_status
         FROM journal_entries
         WHERE id = OLD.journal_entry_id;
@@ -44,6 +55,17 @@ BEGIN
         END IF;
 
     ELSIF TG_TABLE_NAME = 'trade_document_lines' THEN
+        IF TG_OP = 'INSERT' THEN
+            SELECT status INTO parent_status
+            FROM trade_documents
+            WHERE id = NEW.document_id;
+            IF parent_status = 'confirmed' THEN
+                RAISE EXCEPTION 'Lines cannot be inserted into a confirmed trade document'
+                    USING ERRCODE = '55000';
+            END IF;
+            RETURN NEW;
+        END IF;
+
         SELECT status INTO parent_status
         FROM trade_documents
         WHERE id = OLD.document_id;
