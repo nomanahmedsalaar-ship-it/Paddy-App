@@ -77,6 +77,25 @@ class PartyRepository {
     );
   }
 
+  Future<int> getEffectiveLedgerDeltaPaisa(int entryId) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'party_ledger_entries',
+      columns: ['balance_delta_paisa'],
+      where: 'id = ?',
+      whereArgs: [entryId],
+      limit: 1,
+    );
+    if (rows.isEmpty) throw ArgumentError('Khata entry nahi mili.');
+    final corrections = await db.rawQuery(
+      'SELECT COALESCE(SUM(delta), 0) AS total '
+      'FROM trader_record_corrections WHERE record_type = ? AND record_id = ?',
+      ['ledger', entryId],
+    );
+    return (rows.first['balance_delta_paisa'] as int) +
+        ((corrections.first['total'] as int?) ?? 0);
+  }
+
   Future<List<Map<String, Object?>>> correctionHistory(int entryId) =>
       _database.listTraderRecordCorrections(recordType: 'ledger', recordId: entryId);
 
