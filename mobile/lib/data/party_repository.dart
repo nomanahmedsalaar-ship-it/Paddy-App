@@ -58,6 +58,28 @@ class PartyRepository {
   Future<int> getBalancePaisa(int partyId) =>
       _database.getPartyBalancePaisa(partyId);
 
+
+  Future<int> correctLedgerEntry({
+    required int entryId,
+    required String correctedAmount,
+    required bool partyOwesUs,
+    required String reason,
+  }) async {
+    final paisa = _parseMoneyToPaisa(correctedAmount);
+    if (paisa == null) {
+      throw ArgumentError('Corrected ledger amount must have at most 2 decimals.');
+    }
+    return _database.correctTraderRecord(
+      recordType: 'ledger',
+      recordId: entryId,
+      correctedValue: partyOwesUs ? paisa : -paisa,
+      reason: reason,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> correctionHistory(int entryId) =>
+      _database.listTraderRecordCorrections(recordType: 'ledger', recordId: entryId);
+
   int? _parseMoneyToPaisa(String value) {
     final input = value.trim();
     if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) return null;
