@@ -7,6 +7,8 @@ class PurchaseRecord {
     required this.unit,
     required this.rate,
     required this.totalPaisa,
+    this.effectiveTotalPaisa,
+    this.correctionCount = 0,
     required this.createdAt,
   });
 
@@ -17,6 +19,9 @@ class PurchaseRecord {
   final String unit;
   final String rate;
   final int totalPaisa;
+  final int? effectiveTotalPaisa;
+  final int correctionCount;
+  int get currentTotalPaisa => effectiveTotalPaisa ?? totalPaisa;
   final String createdAt;
 
   Map<String, Object?> toMap() => {
@@ -38,6 +43,8 @@ class PurchaseRecord {
         unit: map['unit'] as String,
         rate: map['rate'] as String,
         totalPaisa: map['total_paisa'] as int,
+        effectiveTotalPaisa: map['effective_total_paisa'] as int?,
+        correctionCount: (map['correction_count'] as int?) ?? 0,
         createdAt: map['created_at'] as String,
       );
 }
