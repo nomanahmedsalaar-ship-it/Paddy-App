@@ -14,6 +14,7 @@ import 'package:paddy_app/data/stock_summary.dart';
 import 'package:paddy_app/data/stock_movement_repository.dart';
 import 'package:paddy_app/data/farmer_repository.dart';
 import 'package:paddy_app/main.dart';
+import 'package:paddy_app/sale_pages.dart';
 
 late Directory testDirectory;
 late PurchaseRepository repository;
@@ -354,6 +355,51 @@ void main() {
     expect(summary.single.soldMilli, 2500);
     expect(summary.single.availableMilli, 6000);
     expect(await partyRepository.getBalancePaisa(customerId), 750000);
+  });
+
+  testWidgets('sale register corrects quantity and shows quantity history',
+      (tester) async {
+    final customerId = await partyRepository.addParty(
+      name: 'Sale UI Customer',
+      category: 'Customer',
+    );
+    await saleRepository.saveSale(
+      partyId: customerId,
+      buyer: 'Sale UI Customer',
+      variety: 'IRRI-6',
+      quantity: '4',
+      unit: 'Maund',
+      rate: '2500',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: SaleRegisterPage(repository: saleRepository),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correct quantity'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correct quantity (Maund)'),
+      '3.5',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correction reason (required)'),
+      'Dispatch weight checked',
+    );
+    await tester.tap(find.text('Save correction'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('3.500 Maund'), findsOneWidget);
+    expect(find.text('PKR 8,750.00'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quantity correction history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sale quantity history'), findsOneWidget);
+    expect(find.textContaining('Dispatch weight checked'), findsOneWidget);
+    expect(await partyRepository.getBalancePaisa(customerId), 875000);
   });
 
   testWidgets('purchase register corrects quantity and records its history',
