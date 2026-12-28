@@ -372,7 +372,7 @@ class LocalDatabase {
 
   Future<void> _createTraderRecordCorrectionsTable(DatabaseExecutor db) async {
     await db.execute(
-      "ALTER TABLE party_ledger_entries ADD COLUMN source_type TEXT NOT NULL DEFAULT 'manual'",
+      "ALTER TABLE party_ledger_entries ADD COLUMN source_type TEXT NOT NULL DEFAULT 'manual' CHECK(source_type IN ('manual', 'sale', 'payment', 'correction'))",
     );
     await db.execute(
       'ALTER TABLE party_ledger_entries ADD COLUMN source_id INTEGER',
