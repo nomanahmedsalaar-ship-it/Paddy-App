@@ -164,6 +164,17 @@ class LocalDatabase {
       END
     ''');
     await db.execute('''
+      CREATE TRIGGER sales_with_quantity_corrections_no_update
+      BEFORE UPDATE ON sales
+      WHEN EXISTS (
+        SELECT 1 FROM quantity_corrections
+        WHERE record_type = 'sale' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Sale with quantity corrections cannot be changed');
+      END
+    ''');
+    await db.execute('''
       CREATE TRIGGER quantity_corrections_no_update
       BEFORE UPDATE ON quantity_corrections
       BEGIN
@@ -186,6 +197,17 @@ class LocalDatabase {
       )
       BEGIN
         SELECT RAISE(ABORT, 'Purchase with quantity corrections cannot be deleted');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER purchases_with_quantity_corrections_no_update
+      BEFORE UPDATE ON purchases
+      WHEN EXISTS (
+        SELECT 1 FROM quantity_corrections
+        WHERE record_type = 'purchase' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Purchase with quantity corrections cannot be changed');
       END
     ''');
     await db.execute('''
