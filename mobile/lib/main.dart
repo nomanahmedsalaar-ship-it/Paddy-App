@@ -355,17 +355,128 @@ class MunshiHome extends StatelessWidget {
   }
 }
 
-class PurchaseRegisterPage extends StatelessWidget {
+class PurchaseRegisterPage extends StatefulWidget {
   const PurchaseRegisterPage({super.key, required this.repository});
 
   final PurchaseRepository repository;
 
   @override
+  State<PurchaseRegisterPage> createState() => _PurchaseRegisterPageState();
+}
+
+class _PurchaseRegisterPageState extends State<PurchaseRegisterPage> {
+  late Future<List<PurchaseRecord>> _records;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() => _records = widget.repository.listPurchases();
+
+  Future<void> _correct(PurchaseRecord record) async {
+    final amount = TextEditingController(
+      text: formatPaisa(record.currentTotalPaisa),
+    );
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid amount correction'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amount,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Correct total (PKR)'),
+            ),
+            TextField(
+              controller: reason,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Correction reason (required)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save correction'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctTotal(
+          purchaseId: record.id!,
+          correctedAmount: amount.text,
+          reason: reason.text,
+        );
+        if (mounted) setState(_reload);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Correction save nahi hui: $error')),
+          );
+        }
+      }
+    }
+    amount.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _history(PurchaseRecord record) async {
+    final history = await widget.repository.correctionHistory(record.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is kharid ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) {
+                    final previous = item['previous_value'] as int;
+                    final corrected = item['corrected_value'] as int;
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PKR ${formatPaisa(previous)} → PKR ${formatPaisa(corrected)}',
+                      ),
+                      subtitle: Text('$reason\n$createdAt'),
+                    );
+                  }).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Kharid register')),
-      body: FutureBuilder(
-        future: repository.listPurchases(),
+      body: FutureBuilder<List<PurchaseRecord>>(
+        future: _records,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -385,16 +496,44 @@ class PurchaseRegisterPage extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final record = records[index];
+              final correctionLabel = record.correctionCount == 0
+                  ? ''
+                  : '\n${record.correctionCount} correction(s)';
               return Card(
                 child: ListTile(
-                  title: Text(record.supplier,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(
-                    '${record.variety} • ${record.quantity} ${record.unit} × PKR ${record.rate}',
-                  ),
-                  trailing: Text(
-                    'PKR ${formatPaisa(record.totalPaisa)}',
+                  title: Text(
+                    record.supplier,
                     style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${record.variety} • ${record.quantity} ${record.unit} × PKR ${record.rate}'
+                    '$correctionLabel',
+                  ),
+                  isThreeLine: record.correctionCount > 0,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'PKR ${formatPaisa(record.currentTotalPaisa)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'correct') _correct(record);
+                          if (value == 'history') _history(record);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'correct',
+                            child: Text('Correct purchase amount'),
+                          ),
+                          PopupMenuItem(
+                            value: 'history',
+                            child: Text('Correction history'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               );
