@@ -30,7 +30,7 @@ class StockSummaryLine {
     final totals = <String, _MutableStockLine>{};
 
     for (final purchase in purchases) {
-      final quantity = parseScaledNumber(purchase.quantity, scale: 3);
+      final quantity = purchase.currentQuantityMilli;
       if (quantity == null || quantity <= 0) continue;
       final key = _key(purchase.variety, purchase.unit);
       final line = totals.putIfAbsent(
@@ -41,7 +41,7 @@ class StockSummaryLine {
     }
 
     for (final sale in sales) {
-      final quantity = parseScaledNumber(sale.quantity, scale: 3);
+      final quantity = sale.currentQuantityMilli;
       if (quantity == null || quantity <= 0) continue;
       final key = _key(sale.variety, sale.unit);
       final line = totals.putIfAbsent(
