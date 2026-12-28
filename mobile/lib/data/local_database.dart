@@ -32,13 +32,14 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 12,
+        version: 13,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
         onCreate: (db, version) async {
           await _createPurchaseTable(db);
           await _createPurchaseRecordCorrectionsTable(db);
+          await _createQuantityCorrectionsTable(db);
           await _createPartyTables(db);
           await _createSalesTable(db);
           await _createPaymentsTable(db);
@@ -62,6 +63,7 @@ class LocalDatabase {
           if (oldVersion < 10) await _createFarmRecordCorrectionsTable(db);
           if (oldVersion < 11) await _createTraderRecordCorrectionsTable(db);
           if (oldVersion < 12) await _createPurchaseRecordCorrectionsTable(db);
+          if (oldVersion < 13) await _createQuantityCorrectionsTable(db);
         },
       ),
     );
@@ -127,6 +129,74 @@ class LocalDatabase {
       )
       BEGIN
         SELECT RAISE(ABORT, 'Purchase with correction history cannot be changed');
+      END
+    ''');
+  }
+
+  Future<void> _createQuantityCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE quantity_corrections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_type TEXT NOT NULL CHECK(record_type IN ('purchase', 'sale')),
+        record_id INTEGER NOT NULL,
+        previous_quantity_milli INTEGER NOT NULL CHECK(previous_quantity_milli > 0),
+        corrected_quantity_milli INTEGER NOT NULL CHECK(corrected_quantity_milli > 0),
+        delta_quantity_milli INTEGER NOT NULL CHECK(delta_quantity_milli != 0),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+        created_at TEXT NOT NULL,
+        CHECK(corrected_quantity_milli - previous_quantity_milli = delta_quantity_milli)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX quantity_corrections_target_idx '
+      'ON quantity_corrections(record_type, record_id, id)',
+    );
+    await db.execute('''
+      CREATE TRIGGER quantity_corrections_target_exists
+      BEFORE INSERT ON quantity_corrections
+      WHEN (NEW.record_type = 'purchase' AND NOT EXISTS (
+        SELECT 1 FROM purchases WHERE id = NEW.record_id
+      )) OR (NEW.record_type = 'sale' AND NOT EXISTS (
+        SELECT 1 FROM sales WHERE id = NEW.record_id
+      ))
+      BEGIN
+        SELECT RAISE(ABORT, 'Quantity correction target does not exist');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER quantity_corrections_no_update
+      BEFORE UPDATE ON quantity_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Quantity correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER quantity_corrections_no_delete
+      BEFORE DELETE ON quantity_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Quantity correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER purchases_with_quantity_corrections_no_delete
+      BEFORE DELETE ON purchases
+      WHEN EXISTS (
+        SELECT 1 FROM quantity_corrections
+        WHERE record_type = 'purchase' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Purchase with quantity corrections cannot be deleted');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER sales_with_quantity_corrections_no_delete
+      BEFORE DELETE ON sales
+      WHEN EXISTS (
+        SELECT 1 FROM quantity_corrections
+        WHERE record_type = 'sale' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Sale with quantity corrections cannot be deleted');
       END
     ''');
   }
@@ -593,9 +663,22 @@ class LocalDatabase {
       'SELECT SUM(c.delta) FROM purchase_record_corrections c '
       'WHERE c.purchase_id = p.id), 0) AS effective_total_paisa, '
       '(SELECT COUNT(*) FROM purchase_record_corrections c '
-      'WHERE c.purchase_id = p.id) AS correction_count '
+      'WHERE c.purchase_id = p.id) AS correction_count, '
+      'COALESCE((SELECT SUM(q.delta_quantity_milli) FROM quantity_corrections q '
+      "WHERE q.record_type = 'purchase' AND q.record_id = p.id), 0) "
+      'AS quantity_delta_milli, '
+      '(SELECT COUNT(*) FROM quantity_corrections q '
+      "WHERE q.record_type = 'purchase' AND q.record_id = p.id) "
+      'AS quantity_correction_count '
       'FROM purchases p ORDER BY p.id DESC',
-    );
+    ).then((rows) => rows.map((row) {
+      final quantity = parseScaledNumber(row['quantity'] as String, scale: 3) ?? 0;
+      return <String, Object?>{
+        ...row,
+        'effective_quantity_milli':
+            quantity + ((row['quantity_delta_milli'] as int?) ?? 0),
+      };
+    }).toList(growable: false));
     return rows.map(PurchaseRecord.fromMap).toList(growable: false);
   }
 
@@ -651,6 +734,128 @@ class LocalDatabase {
     );
   }
 
+  Future<int> correctRecordQuantity({
+    required String recordType,
+    required int recordId,
+    required int correctedQuantityMilli,
+    required String reason,
+  }) async {
+    if (!{'purchase', 'sale'}.contains(recordType)) {
+      throw ArgumentError('Unsupported quantity correction type.');
+    }
+    if (correctedQuantityMilli <= 0 || reason.trim().isEmpty) {
+      throw ArgumentError('Positive quantity and correction reason are required.');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final table = recordType == 'purchase' ? 'purchases' : 'sales';
+      final rows = await txn.query(
+        table,
+        where: 'id = ?',
+        whereArgs: [recordId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw ArgumentError('Record not found.');
+      final row = rows.single;
+      final originalQuantity =
+          parseScaledNumber(row['quantity'] as String, scale: 3);
+      if (originalQuantity == null || originalQuantity <= 0) {
+        throw StateError('Stored quantity is invalid.');
+      }
+      final priorQuantityRows = await txn.rawQuery(
+        'SELECT COALESCE(SUM(delta_quantity_milli), 0) AS total '
+        'FROM quantity_corrections WHERE record_type = ? AND record_id = ?',
+        [recordType, recordId],
+      );
+      final previousQuantity =
+          originalQuantity + ((priorQuantityRows.first['total'] as int?) ?? 0);
+      if (previousQuantity == correctedQuantityMilli) {
+        throw ArgumentError('Corrected quantity is unchanged.');
+      }
+      final ratePaisa = parseScaledNumber(row['rate'] as String, scale: 2);
+      if (ratePaisa == null || ratePaisa <= 0) {
+        throw StateError('Stored rate is invalid.');
+      }
+      final correctedTotal = (correctedQuantityMilli * ratePaisa + 500) ~/ 1000;
+      final now = DateTime.now().toUtc().toIso8601String();
+      final quantityCorrectionId = await txn.insert('quantity_corrections', {
+        'record_type': recordType,
+        'record_id': recordId,
+        'previous_quantity_milli': previousQuantity,
+        'corrected_quantity_milli': correctedQuantityMilli,
+        'delta_quantity_milli': correctedQuantityMilli - previousQuantity,
+        'reason': reason.trim(),
+        'created_at': now,
+      });
+      if (recordType == 'purchase') {
+        final priorAmountRows = await txn.rawQuery(
+          'SELECT COALESCE(SUM(delta), 0) AS total '
+          'FROM purchase_record_corrections WHERE purchase_id = ?',
+          [recordId],
+        );
+        final previousTotal = (row['total_paisa'] as int) +
+            ((priorAmountRows.first['total'] as int?) ?? 0);
+        if (previousTotal != correctedTotal) {
+          await txn.insert('purchase_record_corrections', {
+            'purchase_id': recordId,
+            'previous_value': previousTotal,
+            'corrected_value': correctedTotal,
+            'delta': correctedTotal - previousTotal,
+            'reason': 'Quantity correction #$quantityCorrectionId: \${reason.trim()}',
+            'created_at': now,
+          });
+        }
+      } else {
+        final priorAmountRows = await txn.rawQuery(
+          'SELECT COALESCE(SUM(delta), 0) AS total '
+          'FROM trader_record_corrections WHERE record_type = ? AND record_id = ?',
+          ['sale', recordId],
+        );
+        final previousTotal = (row['total_paisa'] as int) +
+            ((priorAmountRows.first['total'] as int?) ?? 0);
+        if (previousTotal != correctedTotal) {
+          final delta = correctedTotal - previousTotal;
+          final partyId = row['party_id'] as int;
+          final correctionId = await txn.insert('trader_record_corrections', {
+            'record_type': 'sale',
+            'record_id': recordId,
+            'previous_value': previousTotal,
+            'corrected_value': correctedTotal,
+            'delta': delta,
+            'reason': 'Quantity correction #$quantityCorrectionId: \${reason.trim()}',
+            'created_at': now,
+          });
+          await txn.insert('party_ledger_entries', {
+            'party_id': partyId,
+            'description': 'Sale quantity correction #$correctionId',
+            'amount_paisa': delta.abs(),
+            'balance_delta_paisa': delta,
+            'source_type': 'correction',
+            'source_id': correctionId,
+            'created_at': now,
+          });
+        }
+      }
+      return quantityCorrectionId;
+    });
+  }
+
+  Future<List<Map<String, Object?>>> listQuantityCorrections({
+    required String recordType,
+    required int recordId,
+  }) async {
+    if (!{'purchase', 'sale'}.contains(recordType)) {
+      throw ArgumentError('Unsupported quantity correction type.');
+    }
+    final db = await database;
+    return db.query(
+      'quantity_corrections',
+      where: 'record_type = ? AND record_id = ?',
+      whereArgs: [recordType, recordId],
+      orderBy: 'id DESC',
+    );
+  }
+
   Future<int> insertParty(PartyRecord party) async {
     final db = await database;
     final values = party.toMap()..remove('id');
@@ -700,9 +905,20 @@ class LocalDatabase {
       "SELECT SUM(c.delta) FROM trader_record_corrections c "
       "WHERE c.record_type = 'sale' AND c.record_id = s.id), 0) "
       'AS effective_total_paisa, (SELECT COUNT(*) FROM trader_record_corrections c '
-      "WHERE c.record_type = 'sale' AND c.record_id = s.id) AS correction_count "
+      "WHERE c.record_type = 'sale' AND c.record_id = s.id) AS correction_count, "
+      "COALESCE((SELECT SUM(q.delta_quantity_milli) FROM quantity_corrections q "
+      "WHERE q.record_type = 'sale' AND q.record_id = s.id), 0) "
+      'AS quantity_delta_milli, (SELECT COUNT(*) FROM quantity_corrections q '
+      "WHERE q.record_type = 'sale' AND q.record_id = s.id) AS quantity_correction_count "
       'FROM sales s ORDER BY s.id DESC',
-    );
+    ).then((rows) => rows.map((row) {
+      final quantity = parseScaledNumber(row['quantity'] as String, scale: 3) ?? 0;
+      return <String, Object?>{
+        ...row,
+        'effective_quantity_milli':
+            quantity + ((row['quantity_delta_milli'] as int?) ?? 0),
+      };
+    }).toList(growable: false));
     return rows.map(SaleRecord.fromMap).toList(growable: false);
   }
 
