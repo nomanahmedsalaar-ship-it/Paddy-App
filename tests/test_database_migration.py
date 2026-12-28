@@ -259,10 +259,12 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """
             INSERT INTO payments
                 (id, workspace_id, payment_number, party_id, direction,
-                 amount, method, client_mutation_id)
-            VALUES (%s, %s, 'PAY-1', %s, 'received', 100, 'cash', %s)
+                 amount, method, status, confirmed_by, confirmed_at,
+                 client_mutation_id)
+            VALUES (%s, %s, 'PAY-1', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
             """,
-            (payment_id, workspace_a, party_a, uuid4()),
+            (payment_id, workspace_a, party_a, user_a, uuid4()),
         )
         with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
             conn.execute(
@@ -273,6 +275,15 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """,
                 (workspace_a, payment_id, document_id),
             )
+
+        conn.execute(
+            """
+            INSERT INTO payment_allocations
+                (workspace_id, payment_id, trade_document_id, allocated_amount)
+            VALUES (%s, %s, %s, 50)
+            """,
+            (workspace_a, payment_id, document_id),
+        )
 
         # Stock on hand is derived from immutable, confirmed-document movements.
         unit_id, godown_id = uuid4(), uuid4()
@@ -491,5 +502,18 @@ def test_initial_migration_and_workspace_isolation() -> None:
         with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
             conn.execute(
                 "UPDATE payments SET amount = 99 WHERE id = %s",
+                (payment_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payment_allocations SET allocated_amount = 60 "
+                "WHERE payment_id = %s",
+                (payment_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM payment_allocations WHERE payment_id = %s",
                 (payment_id,),
             )
