@@ -83,9 +83,9 @@ void main() {
     expect(incomeHistory.single.previousValue, 10000000);
     expect(incomeHistory.single.correctedValue, 9750000);
 
-    final yield = await repository.getSeasonYieldSummary(seasonId);
-    expect(yield.lines.single.totalQuantityMilli, 36250);
-    expect(yield.lines.single.yieldPerAreaMilli, 18125);
+    final yieldSummary = await repository.getSeasonYieldSummary(seasonId);
+    expect(yieldSummary.lines.single.totalQuantityMilli, 36250);
+    expect(yieldSummary.lines.single.yieldPerAreaMilli, 18125);
 
     final financial = await repository.getSeasonFinancialSummary(seasonId);
     expect(financial.incomePaisa, 9750000);
