@@ -28,7 +28,7 @@ The current development build includes:
 - Atomic sale + customer receivable posting: both records commit together or neither does.
 - Payment/receipt entry and register for customer receipts and supplier payments.
 - Atomic payment + party-ledger balance update with direction/category validation.
-- Sale-total, payment-amount, and manual khata-entry corrections append immutable audit history with previous/new value, reason, and timestamp; compensating ledger entries keep party balances accurate. Sale quantity/stock corrections are not included yet.
+- Purchase-total, sale-total, payment-amount, and manual khata-entry corrections append immutable audit history with previous/new value, reason, and timestamp; sale/payment/manual Khata corrections also post compensating ledger entries to keep party balances accurate. Purchase quantity and sale quantity/stock corrections are not included yet.
 - Stock summary combines opening stock + purchases - sales + manual increases/decreases, grouped by paddy variety and exact unit.
 - Auditable opening-stock and stock-adjustment entries with mandatory reason/note and visible movement history; corrections are appended rather than silently overwriting earlier movements.
 - No automatic Maund/Kg/Bora conversion, stock valuation, godown transfer, or sale-time stock blocking yet.
@@ -40,9 +40,9 @@ The current development build includes:
 - Separate crop-sale income register with buyer, amount, optional sold quantity, and date; season net result is calculated as recorded income minus recorded activity expenses using integer paisa.
 - Harvest quantity and farm-income corrections use append-only history with previous value, corrected value, mandatory reason, and timestamp; original records remain unchanged and effective values feed yield and financial summaries.
 - Harvest yield, recorded income, recorded expenses, and net result are also shown per field Acre or Hectare; yield stays separated by Maund/Kg/Bora and unlike units are never silently converted or combined.
-- SQLite schema version 11 with upgrade paths for purchase, party, sales, payment, stock, farmer, crop activity, harvest, income, and immutable correction history.
+- SQLite schema version 12 with upgrade paths for purchase, party, sales, payment, stock, farmer, crop activity, harvest, income, and immutable correction history.
 
-This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, purchase corrections, sale quantity/stock corrections, field-wise cost allocation, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
+This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, purchase-to-stock/supplier-ledger posting, purchase quantity corrections, sale quantity/stock corrections, field-wise cost allocation, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
 
 The app interface supports Urdu, Roman Urdu, and English wording.
 
