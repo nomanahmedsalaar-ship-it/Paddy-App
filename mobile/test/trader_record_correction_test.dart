@@ -116,6 +116,45 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('supplier payment correction reverses payable reduction correctly', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_supplier_payment_correction_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final payments = PaymentRepository(database);
+    final supplierId = await parties.addParty(
+      name: 'Payment correction supplier',
+      category: 'Supplier',
+    );
+    await parties.addLedgerEntry(
+      partyId: supplierId,
+      description: 'Purchase payable',
+      amount: '5000',
+      partyOwesUs: false,
+    );
+    final paymentId = await payments.savePayment(
+      partyId: supplierId,
+      partyName: 'Payment correction supplier',
+      direction: 'Paid',
+      amount: '1500',
+      description: 'Bank payment',
+    );
+    expect(await parties.getBalancePaisa(supplierId), -350000);
+
+    await payments.correctAmount(
+      paymentId: paymentId,
+      correctedAmount: '1000',
+      reason: 'Bank statement verified',
+    );
+    expect((await payments.listPayments()).single.currentAmountPaisa, 100000);
+    expect(await parties.getBalancePaisa(supplierId), -400000);
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
   test('manual khata correction posts a compensating entry and preserves original', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_ledger_correction_');
     final database = LocalDatabase(
