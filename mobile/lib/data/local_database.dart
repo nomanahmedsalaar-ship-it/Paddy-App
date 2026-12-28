@@ -32,7 +32,7 @@ class LocalDatabase {
     _database = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 9,
+        version: 10,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },
@@ -46,6 +46,7 @@ class LocalDatabase {
           await _createFarmActivitiesTable(db);
           await _createFarmHarvestTables(db);
           await _createFarmActivityCorrectionsTable(db);
+          await _createFarmRecordCorrectionsTable(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _createPartyTables(db);
@@ -56,6 +57,7 @@ class LocalDatabase {
           if (oldVersion < 7) await _createFarmActivitiesTable(db);
           if (oldVersion < 8) await _createFarmHarvestTables(db);
           if (oldVersion < 9) await _createFarmActivityCorrectionsTable(db);
+          if (oldVersion < 10) await _createFarmRecordCorrectionsTable(db);
         },
       ),
     );
@@ -294,6 +296,40 @@ class LocalDatabase {
       BEFORE DELETE ON farm_activity_corrections
       BEGIN
         SELECT RAISE(ABORT, 'Expense correction history is immutable');
+      END
+    ''');
+  }
+
+  Future<void> _createFarmRecordCorrectionsTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE farm_record_corrections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        record_type TEXT NOT NULL CHECK(record_type IN ('harvest', 'income')),
+        record_id INTEGER NOT NULL,
+        previous_value INTEGER NOT NULL CHECK(previous_value >= 0),
+        corrected_value INTEGER NOT NULL CHECK(corrected_value >= 0),
+        delta INTEGER NOT NULL CHECK(delta != 0),
+        reason TEXT NOT NULL CHECK(length(trim(reason)) > 0),
+        created_at TEXT NOT NULL,
+        CHECK(corrected_value - previous_value = delta)
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_record_corrections_record_idx '
+      'ON farm_record_corrections(record_type, record_id, id)',
+    );
+    await db.execute('''
+      CREATE TRIGGER farm_record_corrections_no_update
+      BEFORE UPDATE ON farm_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Farm record correction history is immutable');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER farm_record_corrections_no_delete
+      BEFORE DELETE ON farm_record_corrections
+      BEGIN
+        SELECT RAISE(ABORT, 'Farm record correction history is immutable');
       END
     ''');
   }
