@@ -37,6 +37,27 @@ class PaymentRepository {
 
   Future<List<PaymentRecord>> listPayments() => _database.getPayments();
 
+
+  Future<int> correctAmount({
+    required int paymentId,
+    required String correctedAmount,
+    required String reason,
+  }) async {
+    final paisa = _parseMoneyToPaisa(correctedAmount);
+    if (paisa == null || paisa <= 0) {
+      throw ArgumentError('Corrected payment amount must be positive with at most 2 decimals.');
+    }
+    return _database.correctTraderRecord(
+      recordType: 'payment',
+      recordId: paymentId,
+      correctedValue: paisa,
+      reason: reason,
+    );
+  }
+
+  Future<List<Map<String, Object?>>> correctionHistory(int paymentId) =>
+      _database.listTraderRecordCorrections(recordType: 'payment', recordId: paymentId);
+
   int? _parseMoneyToPaisa(String value) {
     final input = value.trim();
     if (!RegExp(r'^\d+(?:\.\d{1,2})?$').hasMatch(input)) return null;
