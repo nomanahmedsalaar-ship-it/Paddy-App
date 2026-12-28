@@ -339,18 +339,25 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
               ? const Text('Is entry ki koi correction nahi hui.')
               : ListView(
                   shrinkWrap: true,
-                  children: history.map((item) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'PKR ${formatPaisa((item['previous_value'] as int).abs())} → '
-                      'PKR ${formatPaisa((item['corrected_value'] as int).abs())}',
-                    ),
-                    subtitle: Text(
-                      '${(item['previous_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'} → '
-                      '${(item['corrected_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'}\n'
-                      '${item['reason']}\n${item['created_at']}',
-                    ),
-                  )).toList(),
+                  children: history.map((item) {
+                    final previous = item['previous_value'] as int;
+                    final corrected = item['corrected_value'] as int;
+                    final previousDirection =
+                        previous >= 0 ? 'Party se lenay' : 'Party ko denay';
+                    final correctedDirection =
+                        corrected >= 0 ? 'Party se lenay' : 'Party ko denay';
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PKR ${formatPaisa(previous.abs())} → PKR ${formatPaisa(corrected.abs())}',
+                      ),
+                      subtitle: Text(
+                        '$previousDirection → $correctedDirection\n$reason\n$createdAt',
+                      ),
+                    );
+                  }).toList(),
                 ),
         ),
         actions: [
