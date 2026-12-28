@@ -801,7 +801,7 @@ class LocalDatabase {
             'previous_value': previousTotal,
             'corrected_value': correctedTotal,
             'delta': correctedTotal - previousTotal,
-            'reason': 'Quantity correction #$quantityCorrectionId: \${reason.trim()}',
+            'reason': 'Quantity correction #$quantityCorrectionId: ${reason.trim()}',
             'created_at': now,
           });
         }
@@ -822,7 +822,7 @@ class LocalDatabase {
             'previous_value': previousTotal,
             'corrected_value': correctedTotal,
             'delta': delta,
-            'reason': 'Quantity correction #$quantityCorrectionId: \${reason.trim()}',
+            'reason': 'Quantity correction #$quantityCorrectionId: ${reason.trim()}',
             'created_at': now,
           });
           await txn.insert('party_ledger_entries', {
