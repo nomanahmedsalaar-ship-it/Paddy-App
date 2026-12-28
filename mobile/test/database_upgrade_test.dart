@@ -75,6 +75,19 @@ void main() {
         },
       ),
     );
+    final legacyPartyId = await legacy.insert('parties', {
+      'name': 'Legacy party',
+      'phone': '',
+      'category': 'Customer',
+      'created_at': '2026-01-01T00:00:00Z',
+    });
+    final legacyLedgerId = await legacy.insert('party_ledger_entries', {
+      'party_id': legacyPartyId,
+      'description': 'Legacy khata entry',
+      'amount_paisa': 10000,
+      'balance_delta_paisa': 10000,
+      'created_at': '2026-01-01T00:00:00Z',
+    });
     await legacy.close();
 
     final upgraded = LocalDatabase(
@@ -98,6 +111,13 @@ void main() {
     expect(names, contains('trader_record_corrections'));
     expect(ledgerColumnNames, contains('source_type'));
     expect(ledgerColumnNames, contains('source_id'));
+    final legacyLedger = await db.query(
+      'party_ledger_entries',
+      columns: ['source_type'],
+      where: 'id = ?',
+      whereArgs: [legacyLedgerId],
+    );
+    expect(legacyLedger.single['source_type'], 'legacy');
     expect(version.single['user_version'], 11);
 
     await db.close();
