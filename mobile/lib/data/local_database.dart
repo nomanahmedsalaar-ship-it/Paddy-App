@@ -319,6 +319,18 @@ class LocalDatabase {
       'ON farm_record_corrections(record_type, record_id, id)',
     );
     await db.execute('''
+      CREATE TRIGGER farm_record_corrections_target_exists
+      BEFORE INSERT ON farm_record_corrections
+      WHEN (NEW.record_type = 'harvest' AND NOT EXISTS (
+        SELECT 1 FROM farm_harvests WHERE id = NEW.record_id
+      )) OR (NEW.record_type = 'income' AND NOT EXISTS (
+        SELECT 1 FROM farm_income WHERE id = NEW.record_id
+      ))
+      BEGIN
+        SELECT RAISE(ABORT, 'Farm correction target does not exist');
+      END
+    ''');
+    await db.execute('''
       CREATE TRIGGER farm_record_corrections_no_update
       BEFORE UPDATE ON farm_record_corrections
       BEGIN
