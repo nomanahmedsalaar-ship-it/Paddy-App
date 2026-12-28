@@ -139,13 +139,15 @@ class _SaleRegisterPageState extends State<SaleRegisterPage> {
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final sale = sales[index];
+                final correctionLabel = sale.correctionCount == 0
+                    ? ''
+                    : '\n${sale.correctionCount} correction(s)';
                 return Card(
                   child: ListTile(
                     title: Text(sale.buyer,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(
-                      '${sale.variety} • ${sale.quantity} ${sale.unit} × PKR ${sale.rate}'
-                      '${sale.correctionCount == 0 ? '' : '\n${sale.correctionCount} correction(s)'}',
+                      '${sale.variety} • ${sale.quantity} ${sale.unit} × PKR ${sale.rate}$correctionLabel',
                     ),
                     isThreeLine: sale.correctionCount > 0,
                     trailing: Row(
