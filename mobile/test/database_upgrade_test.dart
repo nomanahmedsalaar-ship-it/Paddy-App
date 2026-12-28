@@ -87,12 +87,17 @@ void main() {
     );
     final names = tables.map((row) => row['name'] as String).toSet();
     final version = await db.rawQuery('PRAGMA user_version');
+    final ledgerColumns = await db.rawQuery('PRAGMA table_info(party_ledger_entries)');
+    final ledgerColumnNames =
+        ledgerColumns.map((row) => row['name'] as String).toSet();
 
     expect(names, contains('farm_harvests'));
     expect(names, contains('farm_income'));
     expect(names, contains('farm_activity_corrections'));
     expect(names, contains('farm_record_corrections'));
     expect(names, contains('trader_record_corrections'));
+    expect(ledgerColumnNames, contains('source_type'));
+    expect(ledgerColumnNames, contains('source_id'));
     expect(version.single['user_version'], 11);
 
     await db.close();
