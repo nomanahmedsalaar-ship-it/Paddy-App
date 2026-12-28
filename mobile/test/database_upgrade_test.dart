@@ -18,6 +18,40 @@ void main() {
         version: 7,
         onCreate: (db, version) async {
           await db.execute('''
+            CREATE TABLE parties (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              phone TEXT NOT NULL DEFAULT '',
+              category TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE party_ledger_entries (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              party_id INTEGER NOT NULL,
+              description TEXT NOT NULL,
+              amount_paisa INTEGER NOT NULL,
+              balance_delta_paisa INTEGER NOT NULL,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE sales (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              party_id INTEGER NOT NULL,
+              total_paisa INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE payments (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              party_id INTEGER NOT NULL,
+              direction TEXT NOT NULL,
+              amount_paisa INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
             CREATE TABLE farm_fields (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               area_milli INTEGER NOT NULL,
