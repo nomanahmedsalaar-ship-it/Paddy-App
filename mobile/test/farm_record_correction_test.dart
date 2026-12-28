@@ -125,6 +125,27 @@ void main() {
       throwsA(anything),
     );
 
+    await expectLater(
+      db.insert('farm_record_corrections', {
+        'record_type': 'harvest',
+        'record_id': 999999,
+        'previous_value': 1,
+        'corrected_value': 2,
+        'delta': 1,
+        'reason': 'Invalid target test',
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.delete('farm_harvests', where: 'id = ?', whereArgs: [harvestId]),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.delete('farm_income', where: 'id = ?', whereArgs: [incomeId]),
+      throwsA(anything),
+    );
+
     await database.close();
     await directory.delete(recursive: true);
   });
