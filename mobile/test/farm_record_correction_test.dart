@@ -12,7 +12,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_farm_record_correction_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final repository = FarmerRepository(database);
 
@@ -133,7 +133,7 @@ void main() {
     final directory = await Directory.systemTemp.createTemp('paddy_farm_record_validation_');
     final database = LocalDatabase(
       factory: databaseFactoryFfi,
-      databasePath: '\${directory.path}/paddy_test.db',
+      databasePath: '${directory.path}/paddy_test.db',
     );
     final repository = FarmerRepository(database);
 
