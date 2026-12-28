@@ -6,16 +6,117 @@ import 'data/purchase_record.dart';
 import 'data/sale_record.dart';
 import 'data/sale_repository.dart';
 
-class SaleRegisterPage extends StatelessWidget {
+class SaleRegisterPage extends StatefulWidget {
   const SaleRegisterPage({super.key, required this.repository});
 
   final SaleRepository repository;
 
   @override
+  State<SaleRegisterPage> createState() => _SaleRegisterPageState();
+}
+
+class _SaleRegisterPageState extends State<SaleRegisterPage> {
+  late Future<List<SaleRecord>> _sales;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  void _reload() => _sales = widget.repository.listSales();
+
+  Future<void> _correct(SaleRecord sale) async {
+    final amount = TextEditingController(
+      text: formatPaisa(sale.currentTotalPaisa),
+    );
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sale amount correction'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: amount,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Correct total (PKR)'),
+          ),
+          TextField(
+            controller: reason,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Correction reason (required)'),
+          ),
+        ]),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Save correction'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctTotal(
+          saleId: sale.id!,
+          correctedAmount: amount.text,
+          reason: reason.text,
+        );
+        if (mounted) setState(_reload);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Correction save nahi hui: $error')),
+          );
+        }
+      }
+    }
+    amount.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _history(SaleRecord sale) async {
+    final history = await widget.repository.correctionHistory(sale.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sale correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is sale ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'PKR \${formatPaisa(item['previous_value'] as int)} → '
+                      'PKR \${formatPaisa(item['corrected_value'] as int)}',
+                    ),
+                    subtitle: Text('\${item['reason']}\n\${item['created_at']}'),
+                  )).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Farokht register')),
         body: FutureBuilder<List<SaleRecord>>(
-          future: repository.listSales(),
+          future: _sales,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -38,11 +139,28 @@ class SaleRegisterPage extends StatelessWidget {
                     title: Text(sale.buyer,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(
-                      '${sale.variety} • ${sale.quantity} ${sale.unit} × PKR ${sale.rate}',
+                      '\${sale.variety} • \${sale.quantity} \${sale.unit} × PKR \${sale.rate}'
+                      '\${sale.correctionCount == 0 ? '' : '\n\${sale.correctionCount} correction(s)'}',
                     ),
-                    trailing: Text(
-                      'PKR ${formatPaisa(sale.totalPaisa)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    isThreeLine: sale.correctionCount > 0,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'PKR \${formatPaisa(sale.currentTotalPaisa)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        PopupMenuButton<String>(
+                          onSelected: (value) {
+                            if (value == 'correct') _correct(sale);
+                            if (value == 'history') _history(sale);
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(value: 'correct', child: Text('Correct sale amount')),
+                            PopupMenuItem(value: 'history', child: Text('Correction history')),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );
