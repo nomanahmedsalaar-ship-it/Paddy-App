@@ -342,13 +342,13 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                   children: history.map((item) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      'PKR \${formatPaisa((item['previous_value'] as int).abs())} → '
-                      'PKR \${formatPaisa((item['corrected_value'] as int).abs())}',
+                      'PKR ${formatPaisa((item['previous_value'] as int).abs())} → '
+                      'PKR ${formatPaisa((item['corrected_value'] as int).abs())}',
                     ),
                     subtitle: Text(
-                      '\${(item['previous_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'} → '
-                      '\${(item['corrected_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'}\n'
-                      '\${item['reason']}\n\${item['created_at']}',
+                      '${(item['previous_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'} → '
+                      '${(item['corrected_value'] as int) >= 0 ? 'Party se lenay' : 'Party ko denay'}\n'
+                      '${item['reason']}\n${item['created_at']}',
                     ),
                   )).toList(),
                 ),
@@ -393,7 +393,7 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                     trailing: Text(
                       snapshot.connectionState == ConnectionState.waiting
                           ? '—'
-                          : 'PKR \${formatPaisa(value.abs())}',
+                          : 'PKR ${formatPaisa(value.abs())}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -435,7 +435,7 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                'PKR \${formatPaisa(entry.amountPaisa)}',
+                                'PKR ${formatPaisa(entry.amountPaisa)}',
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
                               PopupMenuButton<String>(
