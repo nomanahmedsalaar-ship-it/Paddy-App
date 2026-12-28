@@ -129,6 +129,16 @@ void main() {
     expect(history.single['previous_quantity_milli'], 4000);
     expect(history.single['corrected_quantity_milli'], 3500);
     expect(history.single['reason'], 'Reweighing verified');
+    final db = await database.database;
+    await expectLater(
+      db.update(
+        'sales',
+        {'quantity': '3.75'},
+        where: 'id = ?',
+        whereArgs: [saleId],
+      ),
+      throwsA(anything),
+    );
     final ledger = await parties.listEntries(customerId);
     expect(ledger.fold<int>(0, (sum, entry) => sum + entry.balanceDeltaPaisa), 875000);
 
