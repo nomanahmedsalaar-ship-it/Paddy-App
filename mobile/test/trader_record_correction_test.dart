@@ -32,6 +32,17 @@ void main() {
     );
 
     expect(await parties.getBalancePaisa(customerId), 1000000);
+    final saleLedgerEntry = (await parties.listEntries(customerId)).single;
+    expect(saleLedgerEntry.sourceType, 'sale');
+    await expectLater(
+      parties.correctLedgerEntry(
+        entryId: saleLedgerEntry.id!,
+        correctedAmount: '9000',
+        partyOwesUs: true,
+        reason: 'Must use sale correction',
+      ),
+      throwsArgumentError,
+    );
     await sales.correctTotal(
       saleId: saleId,
       correctedAmount: '9000',
@@ -185,6 +196,16 @@ void main() {
     expect(entries, hasLength(2));
     expect(entries.first.balanceDeltaPaisa, -5000);
     expect(entries.first.description, contains('Correction'));
+    expect(entries.first.sourceType, 'correction');
+    await expectLater(
+      parties.correctLedgerEntry(
+        entryId: entries.first.id!,
+        correctedAmount: '40',
+        partyOwesUs: false,
+        reason: 'Do not re-correct generated adjustment',
+      ),
+      throwsArgumentError,
+    );
     final history = await parties.correctionHistory(entryId);
     expect(history, hasLength(1));
     expect(history.single['previous_value'], 50000);
