@@ -306,6 +306,16 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """,
             (unit_id, workspace_a),
         )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                """
+                INSERT INTO trade_document_lines
+                    (workspace_id, document_id, line_number, item_description,
+                     quantity, unit_id, rate, rate_unit_id, line_amount)
+                VALUES (%s, %s, 1, 'Paddy', 10, %s, 5, %s, 50)
+                """,
+                (workspace_a, document_id, unit_id, unit_id),
+            )
         conn.execute(
             """
             INSERT INTO godowns (id, workspace_id, name)
@@ -487,6 +497,17 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "UPDATE journal_lines SET debit = 900 "
                 "WHERE journal_entry_id = %s AND line_number = 1",
                 (balanced_entry,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES (%s, %s, 3, %s, 'PKR', 10, 0)
+                """,
+                (workspace_a, balanced_entry, cash_account),
             )
 
         with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
