@@ -92,14 +92,19 @@ class _PaymentRegisterPageState extends State<PaymentRegisterPage> {
               ? const Text('Is payment ki koi correction nahi hui.')
               : ListView(
                   shrinkWrap: true,
-                  children: history.map((item) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      'PKR ${formatPaisa(item['previous_value'] as int)} → '
-                      'PKR ${formatPaisa(item['corrected_value'] as int)}',
-                    ),
-                    subtitle: Text('${item['reason']}\n${item['created_at']}'),
-                  )).toList(),
+                  children: history.map((item) {
+                    final previous = item['previous_value'] as int;
+                    final corrected = item['corrected_value'] as int;
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PKR ${formatPaisa(previous)} → PKR ${formatPaisa(corrected)}',
+                      ),
+                      subtitle: Text('$reason\n$createdAt'),
+                    );
+                  }).toList(),
                 ),
         ),
         actions: [
@@ -134,14 +139,16 @@ class _PaymentRegisterPageState extends State<PaymentRegisterPage> {
               separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final item = records[index];
+                final directionLabel =
+                    item.direction == 'Received' ? 'Wasool hui' : 'Ada ki';
+                final correctionLabel = item.correctionCount == 0
+                    ? ''
+                    : '\n${item.correctionCount} correction(s)';
                 return Card(
                   child: ListTile(
                     title: Text(item.partyName,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text(
-                      '${item.direction == 'Received' ? 'Wasool hui' : 'Ada ki'} • ${item.description}'
-                      '${item.correctionCount == 0 ? '' : '\n${item.correctionCount} correction(s)'}',
-                    ),
+                    subtitle: Text('$directionLabel • ${item.description}$correctionLabel'),
                     isThreeLine: item.correctionCount > 0,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
