@@ -445,16 +445,17 @@ class _PartyDetailPageState extends State<PartyDetailPage> {
                                 'PKR ${formatPaisa(entry.amountPaisa)}',
                                 style: const TextStyle(fontWeight: FontWeight.bold),
                               ),
-                              PopupMenuButton<String>(
-                                onSelected: (value) {
-                                  if (value == 'correct') _correctEntry(entry);
-                                  if (value == 'history') _history(entry);
-                                },
-                                itemBuilder: (context) => const [
-                                  PopupMenuItem(value: 'correct', child: Text('Correct Khata entry')),
-                                  PopupMenuItem(value: 'history', child: Text('Correction history')),
-                                ],
-                              ),
+                              if (entry.sourceType == 'manual')
+                                PopupMenuButton<String>(
+                                  onSelected: (value) {
+                                    if (value == 'correct') _correctEntry(entry);
+                                    if (value == 'history') _history(entry);
+                                  },
+                                  itemBuilder: (context) => const [
+                                    PopupMenuItem(value: 'correct', child: Text('Correct Khata entry')),
+                                    PopupMenuItem(value: 'history', child: Text('Correction history')),
+                                  ],
+                                ),
                             ],
                           ),
                         ),
