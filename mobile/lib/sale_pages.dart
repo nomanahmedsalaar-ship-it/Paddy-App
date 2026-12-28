@@ -95,10 +95,10 @@ class _SaleRegisterPageState extends State<SaleRegisterPage> {
                   children: history.map((item) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      'PKR \${formatPaisa(item['previous_value'] as int)} → '
-                      'PKR \${formatPaisa(item['corrected_value'] as int)}',
+                      'PKR ${formatPaisa(item['previous_value'] as int)} → '
+                      'PKR ${formatPaisa(item['corrected_value'] as int)}',
                     ),
-                    subtitle: Text('\${item['reason']}\n\${item['created_at']}'),
+                    subtitle: Text('${item['reason']}\n${item['created_at']}'),
                   )).toList(),
                 ),
         ),
@@ -139,15 +139,15 @@ class _SaleRegisterPageState extends State<SaleRegisterPage> {
                     title: Text(sale.buyer,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(
-                      '\${sale.variety} • \${sale.quantity} \${sale.unit} × PKR \${sale.rate}'
-                      '\${sale.correctionCount == 0 ? '' : '\n\${sale.correctionCount} correction(s)'}',
+                      '${sale.variety} • ${sale.quantity} ${sale.unit} × PKR ${sale.rate}'
+                      '${sale.correctionCount == 0 ? '' : '\n${sale.correctionCount} correction(s)'}',
                     ),
                     isThreeLine: sale.correctionCount > 0,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'PKR \${formatPaisa(sale.currentTotalPaisa)}',
+                          'PKR ${formatPaisa(sale.currentTotalPaisa)}',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         PopupMenuButton<String>(
