@@ -95,10 +95,10 @@ class _PaymentRegisterPageState extends State<PaymentRegisterPage> {
                   children: history.map((item) => ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      'PKR \${formatPaisa(item['previous_value'] as int)} → '
-                      'PKR \${formatPaisa(item['corrected_value'] as int)}',
+                      'PKR ${formatPaisa(item['previous_value'] as int)} → '
+                      'PKR ${formatPaisa(item['corrected_value'] as int)}',
                     ),
-                    subtitle: Text('\${item['reason']}\n\${item['created_at']}'),
+                    subtitle: Text('${item['reason']}\n${item['created_at']}'),
                   )).toList(),
                 ),
         ),
@@ -139,15 +139,15 @@ class _PaymentRegisterPageState extends State<PaymentRegisterPage> {
                     title: Text(item.partyName,
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text(
-                      '\${item.direction == 'Received' ? 'Wasool hui' : 'Ada ki'} • \${item.description}'
-                      '\${item.correctionCount == 0 ? '' : '\n\${item.correctionCount} correction(s)'}',
+                      '${item.direction == 'Received' ? 'Wasool hui' : 'Ada ki'} • ${item.description}'
+                      '${item.correctionCount == 0 ? '' : '\n${item.correctionCount} correction(s)'}',
                     ),
                     isThreeLine: item.correctionCount > 0,
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'PKR \${formatPaisa(item.currentAmountPaisa)}',
+                          'PKR ${formatPaisa(item.currentAmountPaisa)}',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         PopupMenuButton<String>(
