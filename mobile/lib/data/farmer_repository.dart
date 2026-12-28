@@ -548,13 +548,8 @@ class FarmerRepository {
     final income = await db.rawQuery(
       'SELECT COALESCE(SUM(i.amount_paisa + COALESCE(('
       'SELECT SUM(c.delta) FROM farm_record_corrections c '
-      "WHERE c.record_type = 'income' AND c.record_id = i.id), 0)), 0) AS total '
-      'FROM farm_income i WHERE i.season_id = ?'
-    );
-    /* legacy income aggregate replaced */
-    final incomeUnused = await db.rawQuery(
-      'SELECT COALESCE(SUM(amount_paisa), 0) AS total '
-      'FROM farm_income WHERE season_id = ?',
+      "WHERE c.record_type = 'income' AND c.record_id = i.id), 0)), 0) AS total "
+      'FROM farm_income i WHERE i.season_id = ?',
       [seasonId],
     );
     final area = await db.rawQuery(
