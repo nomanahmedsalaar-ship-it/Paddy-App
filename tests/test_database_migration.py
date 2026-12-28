@@ -449,3 +449,47 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "UPDATE audit_events SET action = 'update' WHERE id = %s",
                 (audit_id,),
             )
+
+
+        # Financial correction safeguards: confirmed records must be corrected
+        # through explicit reversal/adjustment workflows, never overwritten.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE journal_entries SET description = 'silently edited' "
+                "WHERE id = %s",
+                (balanced_entry,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE journal_lines SET debit = 900 "
+                "WHERE journal_entry_id = %s AND line_number = 1",
+                (balanced_entry,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM journal_entries WHERE id = %s",
+                (balanced_entry,),
+            )
+
+        # A confirmed sale's financial values and identity are historical facts.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE trade_documents SET total_amount = 999 "
+                "WHERE id = %s",
+                (document_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM trade_documents WHERE id = %s",
+                (document_id,),
+            )
+
+        # A confirmed payment cannot be edited or cancelled in place.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payments SET amount = 99 WHERE id = %s",
+                (payment_id,),
+            )
