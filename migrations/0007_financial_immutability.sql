@@ -20,7 +20,7 @@ BEGIN
         IF TG_OP = 'INSERT' THEN
             SELECT status INTO parent_status
             FROM journal_entries
-            WHERE id = NEW.journal_entry_id;
+            WHERE id = NEW.journal_entry_id FOR UPDATE;
             IF parent_status IN ('posted', 'reversed') THEN
                 RAISE EXCEPTION 'Lines cannot be inserted into a posted journal entry'
                     USING ERRCODE = '55000';
@@ -30,7 +30,7 @@ BEGIN
 
         SELECT status INTO parent_status
         FROM journal_entries
-        WHERE id = OLD.journal_entry_id;
+        WHERE id = OLD.journal_entry_id FOR UPDATE;
 
         IF parent_status IN ('posted', 'reversed') THEN
             RAISE EXCEPTION 'Lines of a posted journal entry are immutable'
@@ -40,7 +40,7 @@ BEGIN
         IF TG_OP = 'UPDATE' THEN
             SELECT status INTO parent_status
             FROM journal_entries
-            WHERE id = NEW.journal_entry_id;
+            WHERE id = NEW.journal_entry_id FOR UPDATE;
 
             IF parent_status IN ('posted', 'reversed') THEN
                 RAISE EXCEPTION 'Lines cannot be moved into a posted journal entry'
@@ -58,7 +58,7 @@ BEGIN
         IF TG_OP = 'INSERT' THEN
             SELECT status INTO parent_status
             FROM trade_documents
-            WHERE id = NEW.document_id;
+            WHERE id = NEW.document_id FOR UPDATE;
             IF parent_status = 'confirmed' THEN
                 RAISE EXCEPTION 'Lines cannot be inserted into a confirmed trade document'
                     USING ERRCODE = '55000';
@@ -68,7 +68,7 @@ BEGIN
 
         SELECT status INTO parent_status
         FROM trade_documents
-        WHERE id = OLD.document_id;
+        WHERE id = OLD.document_id FOR UPDATE;
 
         IF parent_status = 'confirmed' THEN
             RAISE EXCEPTION 'Lines of a confirmed trade document are immutable'
@@ -78,7 +78,7 @@ BEGIN
         IF TG_OP = 'UPDATE' THEN
             SELECT status INTO parent_status
             FROM trade_documents
-            WHERE id = NEW.document_id;
+            WHERE id = NEW.document_id FOR UPDATE;
 
             IF parent_status = 'confirmed' THEN
                 RAISE EXCEPTION 'Lines cannot be moved into a confirmed trade document'
