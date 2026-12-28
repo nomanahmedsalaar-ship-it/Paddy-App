@@ -57,7 +57,8 @@ void main() {
     expect(names, contains('farm_harvests'));
     expect(names, contains('farm_income'));
     expect(names, contains('farm_activity_corrections'));
-    expect(version.single['user_version'], 9);
+    expect(names, contains('farm_record_corrections'));
+    expect(version.single['user_version'], 10);
 
     await db.close();
     await directory.delete(recursive: true);
