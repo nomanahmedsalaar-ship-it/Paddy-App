@@ -91,6 +91,51 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('sale quantity correction updates stock, sale total and customer balance atomically', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_sale_quantity_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final parties = PartyRepository(database);
+    final sales = SaleRepository(database);
+    final customerId = await parties.addParty(
+      name: 'Quantity correction customer',
+      category: 'Customer',
+    );
+    final saleId = await sales.saveSale(
+      partyId: customerId,
+      buyer: 'Quantity correction customer',
+      variety: 'IRRI-6',
+      quantity: '4',
+      unit: 'Maund',
+      rate: '2500',
+    );
+    expect(await parties.getBalancePaisa(customerId), 1000000);
+
+    await sales.correctQuantity(
+      saleId: saleId,
+      correctedQuantity: '3.5',
+      reason: 'Reweighing verified',
+    );
+
+    final sale = (await sales.listSales()).single;
+    expect(sale.currentQuantityMilli, 3500);
+    expect(sale.currentTotalPaisa, 875000);
+    expect(sale.quantityCorrectionCount, 1);
+    expect(await parties.getBalancePaisa(customerId), 875000);
+    final history = await sales.quantityCorrectionHistory(saleId);
+    expect(history, hasLength(1));
+    expect(history.single['previous_quantity_milli'], 4000);
+    expect(history.single['corrected_quantity_milli'], 3500);
+    expect(history.single['reason'], 'Reweighing verified');
+    final ledger = await parties.listEntries(customerId);
+    expect(ledger.fold<int>(0, (sum, entry) => sum + entry.balanceDeltaPaisa), 875000);
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
   test('receipt correction adjusts customer balance in the opposite direction', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_payment_correction_');
     final database = LocalDatabase(
