@@ -511,7 +511,7 @@ class _PurchaseRegisterPageState extends State<PurchaseRegisterPage> {
                     '${record.variety} • ${(record.currentQuantityMilli / 1000).toStringAsFixed(3)} ${record.unit} × PKR ${record.rate}'
                     '$correctionLabel',
                   ),
-                  isThreeLine: record.correctionCount > 0,
+                  isThreeLine: record.correctionCount + record.quantityCorrectionCount > 0,
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
