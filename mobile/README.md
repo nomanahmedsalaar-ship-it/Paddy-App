@@ -39,7 +39,7 @@ The current development build includes:
 - Separate crop-sale income register with buyer, amount, optional sold quantity, and date; season net result is calculated as recorded income minus recorded activity expenses using integer paisa.
 - Harvest quantity and farm-income corrections use append-only history with previous value, corrected value, mandatory reason, and timestamp; original records remain unchanged and effective values feed yield and financial summaries.
 - Harvest yield, recorded income, recorded expenses, and net result are also shown per field Acre or Hectare; yield stays separated by Maund/Kg/Bora and unlike units are never silently converted or combined.
-- Database schema versioning and upgrade paths for purchase, party, sales, payment, stock, farmer, and crop-activity tables.
+- SQLite schema version 10 with upgrade paths for purchase, party, sales, payment, stock, farmer, crop activity, harvest, income, and immutable correction history.
 
 This is an early offline-ledger milestone, not a complete bookkeeping app. Records are stored only on the device; Google login, encrypted local storage, backup, cloud sync, complete inventory controls, corrections for trader sales, payments, and party-ledger entries, field-wise cost allocation, comprehensive profit reports, multi-user login/customer portal, voice, and AI are not ready. Do not use it for real business accounts.
 
