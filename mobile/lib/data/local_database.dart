@@ -331,6 +331,28 @@ class LocalDatabase {
       END
     ''');
     await db.execute('''
+      CREATE TRIGGER farm_harvests_with_corrections_no_delete
+      BEFORE DELETE ON farm_harvests
+      WHEN EXISTS (
+        SELECT 1 FROM farm_record_corrections
+        WHERE record_type = 'harvest' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Harvest with correction history cannot be deleted');
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER farm_income_with_corrections_no_delete
+      BEFORE DELETE ON farm_income
+      WHEN EXISTS (
+        SELECT 1 FROM farm_record_corrections
+        WHERE record_type = 'income' AND record_id = OLD.id
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'Income with correction history cannot be deleted');
+      END
+    ''');
+    await db.execute('''
       CREATE TRIGGER farm_record_corrections_no_update
       BEFORE UPDATE ON farm_record_corrections
       BEGIN
