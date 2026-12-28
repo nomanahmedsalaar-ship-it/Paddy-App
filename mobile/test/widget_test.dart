@@ -315,6 +315,85 @@ void main() {
     expect(kg.availableMilli, 500000);
   });
 
+  test('stock summary uses corrected purchase and sale quantities', () async {
+    final purchaseId = await repository.savePurchase(
+      supplier: 'Stock supplier',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500',
+    );
+    await repository.correctQuantity(
+      purchaseId: purchaseId,
+      correctedQuantity: '8.5',
+      reason: 'Verified purchase weighment',
+    );
+    final customerId = await partyRepository.addParty(
+      name: 'Stock customer',
+      category: 'Customer',
+    );
+    final saleId = await saleRepository.saveSale(
+      partyId: customerId,
+      buyer: 'Stock customer',
+      variety: 'IRRI-6',
+      quantity: '3',
+      unit: 'Maund',
+      rate: '3000',
+    );
+    await saleRepository.correctQuantity(
+      saleId: saleId,
+      correctedQuantity: '2.5',
+      reason: 'Verified dispatch weighment',
+    );
+
+    final summary = StockSummaryLine.calculate(
+      purchases: await repository.listPurchases(),
+      sales: await saleRepository.listSales(),
+    );
+    expect(summary.single.purchasedMilli, 8500);
+    expect(summary.single.soldMilli, 2500);
+    expect(summary.single.availableMilli, 6000);
+    expect(await partyRepository.getBalancePaisa(customerId), 750000);
+  });
+
+  testWidgets('purchase register corrects quantity and records its history',
+      (tester) async {
+    await repository.savePurchase(
+      supplier: 'Quantity Supplier',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: PurchaseRegisterPage(repository: repository),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correct quantity'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correct quantity (Maund)'),
+      '8.5',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Correction reason (required)'),
+      'Weighbridge verified',
+    );
+    await tester.tap(find.text('Save correction'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('8.500 Maund'), findsOneWidget);
+    expect(find.text('1 correction(s)'), findsOneWidget);
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Quantity correction history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kharid quantity history'), findsOneWidget);
+    expect(find.textContaining('Weighbridge verified'), findsOneWidget);
+  });
+
   test('opening stock and adjustments are persisted and affect balance', () async {
     await stockMovementRepository.addMovement(
       variety: 'IRRI-6',
