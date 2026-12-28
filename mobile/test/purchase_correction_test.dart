@@ -107,6 +107,59 @@ void main() {
     await directory.delete(recursive: true);
   });
 
+  test('purchase quantity correction updates stock and total with immutable history', () async {
+    final directory = await Directory.systemTemp.createTemp('paddy_purchase_quantity_');
+    final database = LocalDatabase(
+      factory: databaseFactoryFfi,
+      databasePath: '\${directory.path}/paddy_test.db',
+    );
+    final purchases = PurchaseRepository(database);
+    final purchaseId = await purchases.savePurchase(
+      supplier: 'Quantity supplier',
+      variety: 'IRRI-6',
+      quantity: '10',
+      unit: 'Maund',
+      rate: '2500',
+    );
+
+    await purchases.correctQuantity(
+      purchaseId: purchaseId,
+      correctedQuantity: '8.5',
+      reason: 'Weighbridge slip verified',
+    );
+    final record = (await purchases.listPurchases()).single;
+    expect(record.currentQuantityMilli, 8500);
+    expect(record.currentTotalPaisa, 2125000);
+    expect(record.quantityCorrectionCount, 1);
+    final history = await purchases.quantityCorrectionHistory(purchaseId);
+    expect(history, hasLength(1));
+    expect(history.single['previous_quantity_milli'], 10000);
+    expect(history.single['corrected_quantity_milli'], 8500);
+    expect(history.single['reason'], 'Weighbridge slip verified');
+
+    final db = await database.database;
+    await expectLater(
+      db.update(
+        'quantity_corrections',
+        {'reason': 'tampered'},
+        where: 'record_id = ?',
+        whereArgs: [purchaseId],
+      ),
+      throwsA(anything),
+    );
+    await expectLater(
+      purchases.correctQuantity(
+        purchaseId: purchaseId,
+        correctedQuantity: '8.5',
+        reason: 'Unchanged quantity',
+      ),
+      throwsArgumentError,
+    );
+
+    await database.close();
+    await directory.delete(recursive: true);
+  });
+
   test('purchase correction rejects missing purchase record', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_missing_purchase_');
     final database = LocalDatabase(
