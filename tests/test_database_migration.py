@@ -202,11 +202,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """
                 INSERT INTO journal_entries
                     (id, workspace_id, entry_number, description, status,
-                     posted_by, posted_at, client_mutation_id)
-                VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'posted',
-                        %s, now(), %s)
+                     client_mutation_id)
+                VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'draft', %s)
                 """,
-                (balanced_entry, workspace_a, user_a, uuid4()),
+                (balanced_entry, workspace_a, uuid4()),
             )
             conn.execute(
                 """
@@ -221,6 +220,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     workspace_a, balanced_entry, cash_account,
                     workspace_a, balanced_entry, sales_account,
                 ),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, balanced_entry),
             )
 
         # An unbalanced posted entry is rejected at transaction commit.
