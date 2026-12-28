@@ -8,7 +8,7 @@ import 'package:paddy_app/data/local_database.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
-  test('upgrades an existing version 7 database to trader correction schema version 11', () async {
+  test('upgrades an existing version 7 database to purchase correction schema version 12', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_migration_');
     final path = '${directory.path}/legacy_v7.db';
 
@@ -17,6 +17,18 @@ void main() {
       options: OpenDatabaseOptions(
         version: 7,
         onCreate: (db, version) async {
+          await db.execute('''
+            CREATE TABLE purchases (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              supplier TEXT NOT NULL,
+              variety TEXT NOT NULL,
+              quantity TEXT NOT NULL,
+              unit TEXT NOT NULL,
+              rate TEXT NOT NULL,
+              total_paisa INTEGER NOT NULL,
+              created_at TEXT NOT NULL
+            )
+          ''');
           await db.execute('''
             CREATE TABLE parties (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,6 +121,7 @@ void main() {
     expect(names, contains('farm_activity_corrections'));
     expect(names, contains('farm_record_corrections'));
     expect(names, contains('trader_record_corrections'));
+    expect(names, contains('purchase_record_corrections'));
     expect(ledgerColumnNames, contains('source_type'));
     expect(ledgerColumnNames, contains('source_id'));
     final legacyLedger = await db.query(
@@ -118,7 +131,7 @@ void main() {
       whereArgs: [legacyLedgerId],
     );
     expect(legacyLedger.single['source_type'], 'legacy');
-    expect(version.single['user_version'], 11);
+    expect(version.single['user_version'], 12);
 
     await db.close();
     await directory.delete(recursive: true);
