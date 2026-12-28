@@ -37,6 +37,8 @@ class PartyLedgerEntry {
     required this.description,
     required this.amountPaisa,
     required this.balanceDeltaPaisa,
+    this.sourceType = 'manual',
+    this.sourceId,
     required this.createdAt,
   });
 
@@ -64,6 +66,8 @@ class PartyLedgerEntry {
         description: map['description'] as String,
         amountPaisa: map['amount_paisa'] as int,
         balanceDeltaPaisa: map['balance_delta_paisa'] as int,
+        sourceType: (map['source_type'] as String?) ?? 'manual',
+        sourceId: map['source_id'] as int?,
         createdAt: map['created_at'] as String,
       );
 }
