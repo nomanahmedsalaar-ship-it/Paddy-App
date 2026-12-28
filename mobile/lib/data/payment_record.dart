@@ -6,6 +6,8 @@ class PaymentRecord {
     required this.direction,
     required this.description,
     required this.amountPaisa,
+    this.effectiveAmountPaisa,
+    this.correctionCount = 0,
     required this.createdAt,
   });
 
@@ -16,6 +18,9 @@ class PaymentRecord {
   final String direction;
   final String description;
   final int amountPaisa;
+  final int? effectiveAmountPaisa;
+  final int correctionCount;
+  int get currentAmountPaisa => effectiveAmountPaisa ?? amountPaisa;
   final String createdAt;
 
   Map<String, Object?> toMap() => {
@@ -35,6 +40,8 @@ class PaymentRecord {
         direction: map['direction'] as String,
         description: map['description'] as String,
         amountPaisa: map['amount_paisa'] as int,
+        effectiveAmountPaisa: map['effective_amount_paisa'] as int?,
+        correctionCount: (map['correction_count'] as int?) ?? 0,
         createdAt: map['created_at'] as String,
       );
 }
