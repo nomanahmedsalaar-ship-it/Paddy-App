@@ -111,6 +111,8 @@ void main() {
       description: 'Cash receipt',
     );
     expect(await parties.getBalancePaisa(customerId), -250075);
+    final paymentLedgerEntry = (await parties.listEntries(customerId)).single;
+    expect(paymentLedgerEntry.sourceType, 'payment');
 
     await payments.correctAmount(
       paymentId: paymentId,
