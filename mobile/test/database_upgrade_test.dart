@@ -8,7 +8,7 @@ import 'package:paddy_app/data/local_database.dart';
 void main() {
   setUpAll(sqfliteFfiInit);
 
-  test('upgrades an existing version 7 database to expense audit schema version 9', () async {
+  test('upgrades an existing version 7 database to farm record audit schema version 10', () async {
     final directory = await Directory.systemTemp.createTemp('paddy_migration_');
     final path = '${directory.path}/legacy_v7.db';
 
