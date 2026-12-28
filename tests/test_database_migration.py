@@ -53,7 +53,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(sync_integrity_migration, prepare=False)
         conn.execute(function_search_path_migration, prepare=False)
         conn.execute(financial_immutability_migration, prepare=False)
-        conn.execute(payment_allocation_concurrency_migration, prepare=False)
+        conn.execute(payment_allocation_concurrency_migration, prepare=False)\n        conn.execute(financial_correction_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -365,6 +365,86 @@ def test_initial_migration_and_workspace_isolation() -> None:
             (concurrent_payment_id,),
         ).fetchone()
         assert concurrent_total == (60,)
+
+ 
+        # Append-only allocation events support partial allocation and bounded reversal.
+        event_payment_id, event_document_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 subtotal, deductions, total_amount, status, confirmed_by,
+                 confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-EVENT', %s, 100, 0, 100,
+                    'confirmed', %s, now(), %s)
+            """,
+            (event_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction, amount,
+                 method, status, confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'PAY-EVENT', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
+            """,
+            (event_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        allocation_event_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (id, workspace_id, payment_id, trade_document_id, event_type,
+                 amount, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, %s, 'allocate', 70, %s, %s, 'Initial partial allocation')
+            """,
+            (allocation_event_id, workspace_a, event_payment_id,
+             event_document_id, uuid4(), user_a),
+        )
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (workspace_id, payment_id, trade_document_id, event_type,
+                 amount, reverses_event_id, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, 'reverse', 20, %s, %s, %s, 'Correct partial allocation')
+            """,
+            (workspace_a, event_payment_id, event_document_id,
+             allocation_event_id, uuid4(), user_a),
+        )
+        # Remaining net capacity is 50 on the original allocation and 80 overall.
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (workspace_id, payment_id, trade_document_id, event_type,
+                 amount, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, 'allocate', 30, %s, %s, 'Second partial allocation')
+            """,
+            (workspace_a, event_payment_id, event_document_id, uuid4(), user_a),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute(
+                """
+                INSERT INTO payment_allocation_events
+                    (workspace_id, payment_id, trade_document_id, event_type,
+                     amount, reverses_event_id, client_mutation_id, actor_user_id, reason)
+                VALUES (%s, %s, %s, 'reverse', 60, %s, %s, %s, 'Excess reversal')
+                """,
+                (workspace_a, event_payment_id, event_document_id,
+                 allocation_event_id, uuid4(), user_a),
+            )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payment_allocation_events SET amount = 1 WHERE id = %s",
+                (allocation_event_id,),
+            )
+        event_net = conn.execute(
+            """
+            SELECT SUM(CASE WHEN event_type = 'allocate' THEN amount ELSE -amount END)
+            FROM payment_allocation_events WHERE payment_id = %s
+            """,
+            (event_payment_id,),
+        ).fetchone()
+        assert event_net == (80,)
 
         # Stock on hand is derived from immutable, confirmed-document movements.
         unit_id, godown_id = uuid4(), uuid4()
