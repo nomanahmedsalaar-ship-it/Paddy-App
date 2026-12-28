@@ -433,6 +433,322 @@ class _PurchaseRegisterPageState extends State<PurchaseRegisterPage> {
     reason.dispose();
   }
 
+  Future<void> _correctQuantity(PurchaseRecord record) async {
+    final quantity = TextEditingController(
+      text: (record.currentQuantityMilli / 1000).toStringAsFixed(3).replaceFirst(RegExp(r'0+
+    final history = await widget.repository.correctionHistory(record.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is kharid ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) {
+                    final previous = item['previous_value'] as int;
+                    final corrected = item['corrected_value'] as int;
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PKR ${formatPaisa(previous)} → PKR ${formatPaisa(corrected)}',
+                      ),
+                      subtitle: Text('$reason\n$createdAt'),
+                    );
+                  }).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kharid register')),
+      body: FutureBuilder<List<PurchaseRecord>>(
+        future: _records,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(child: Text('Register load nahi ho saka.'));
+          }
+          final records = snapshot.data ?? [];
+          if (records.isEmpty) {
+            return const Center(
+              child: Text('Abhi koi kharid record mojood nahi.'),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: records.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final record = records[index];
+              final correctionLabel = record.correctionCount + record.quantityCorrectionCount == 0
+                  ? ''
+                  : '\n${record.correctionCount + record.quantityCorrectionCount} correction(s)';
+              return Card(
+                child: ListTile(
+                  title: Text(
+                    record.supplier,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${record.variety} • ${(record.currentQuantityMilli / 1000).toStringAsFixed(3)} ${record.unit} × PKR ${record.rate}'
+                    '$correctionLabel',
+                  ),
+                  isThreeLine: record.correctionCount > 0,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'PKR ${formatPaisa(record.currentTotalPaisa)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'correct') _correct(record);
+                          if (value == 'history') _history(record);
+                          if (value == 'quantity') _correctQuantity(record);
+                          if (value == 'quantity_history') _quantityHistory(record);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'correct',
+                            child: Text('Correct purchase amount'),
+                          ),
+                          PopupMenuItem(
+                            value: 'history',
+                            child: Text('Amount correction history'),
+                          ),
+                          PopupMenuItem(
+                            value: 'quantity',
+                            child: Text('Correct quantity'),
+                          ),
+                          PopupMenuItem(
+                            value: 'quantity_history',
+                            child: Text('Quantity correction history'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+), '').replaceFirst(RegExp(r'\.
+    final history = await widget.repository.correctionHistory(record.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid correction history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Is kharid ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) {
+                    final previous = item['previous_value'] as int;
+                    final corrected = item['corrected_value'] as int;
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PKR ${formatPaisa(previous)} → PKR ${formatPaisa(corrected)}',
+                      ),
+                      subtitle: Text('$reason\n$createdAt'),
+                    );
+                  }).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Kharid register')),
+      body: FutureBuilder<List<PurchaseRecord>>(
+        future: _records,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(child: Text('Register load nahi ho saka.'));
+          }
+          final records = snapshot.data ?? [];
+          if (records.isEmpty) {
+            return const Center(
+              child: Text('Abhi koi kharid record mojood nahi.'),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: records.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final record = records[index];
+              final correctionLabel = record.correctionCount == 0
+                  ? ''
+                  : '\n${record.correctionCount} correction(s)';
+              return Card(
+                child: ListTile(
+                  title: Text(
+                    record.supplier,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${record.variety} • ${record.quantity} ${record.unit} × PKR ${record.rate}'
+                    '$correctionLabel',
+                  ),
+                  isThreeLine: record.correctionCount > 0,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'PKR ${formatPaisa(record.currentTotalPaisa)}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      PopupMenuButton<String>(
+                        onSelected: (value) {
+                          if (value == 'correct') _correct(record);
+                          if (value == 'history') _history(record);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(
+                            value: 'correct',
+                            child: Text('Correct purchase amount'),
+                          ),
+                          PopupMenuItem(
+                            value: 'history',
+                            child: Text('Correction history'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+), ''),
+    );
+    final reason = TextEditingController();
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid quantity correction'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: quantity,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(labelText: 'Correct quantity (\${record.unit})'),
+          ),
+          TextField(
+            controller: reason,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Correction reason (required)'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save correction')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      try {
+        await widget.repository.correctQuantity(
+          purchaseId: record.id!,
+          correctedQuantity: quantity.text,
+          reason: reason.text,
+        );
+        if (mounted) setState(_reload);
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Quantity correction save nahi hui: $error')),
+          );
+        }
+      }
+    }
+    quantity.dispose();
+    reason.dispose();
+  }
+
+  Future<void> _quantityHistory(PurchaseRecord record) async {
+    final history = await widget.repository.quantityCorrectionHistory(record.id!);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kharid quantity history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: history.isEmpty
+              ? const Text('Quantity ki koi correction nahi hui.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: history.map((item) {
+                    final previous = item['previous_quantity_milli'] as int;
+                    final corrected = item['corrected_quantity_milli'] as int;
+                    final reason = item['reason'] as String;
+                    final createdAt = item['created_at'] as String;
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '\${(previous / 1000).toStringAsFixed(3)} → \${(corrected / 1000).toStringAsFixed(3)} \${record.unit}',
+                      ),
+                      subtitle: Text('$reason\n$createdAt'),
+                    );
+                  }).toList(),
+                ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
   Future<void> _history(PurchaseRecord record) async {
     final history = await widget.repository.correctionHistory(record.id!);
     if (!mounted) return;
