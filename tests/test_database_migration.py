@@ -655,6 +655,49 @@ def test_initial_migration_and_workspace_isolation() -> None:
             assert event_count == (1,)
             assert audit_count == (1,)
 
+        # Concurrent retries with one mutation key must converge on one event.
+        concurrent_mutation_id = uuid4()
+        service_barrier = threading.Barrier(2)
+        service_results: list[tuple[object, bool] | str] = []
+        service_results_lock = threading.Lock()
+
+        def concurrent_service_retry() -> None:
+            try:
+                with psycopg.connect(database_url) as service_conn:
+                    with service_conn.transaction():
+                        service_conn.execute("SET LOCAL ROLE paddy_app_test")
+                        service_barrier.wait(timeout=10)
+                        result = record_payment_allocation_event(
+                            service_conn,
+                            workspace_id=workspace_a,
+                            actor_user_id=user_a,
+                            payment_id=event_payment_id,
+                            trade_document_id=event_document_id,
+                            amount=5,
+                            client_mutation_id=concurrent_mutation_id,
+                            reason="Concurrent retry integration test",
+                        )
+                value: tuple[object, bool] | str = (result.id, result.replayed)
+            except Exception as exc:  # surfaced below as an assertion failure
+                value = f"{type(exc).__name__}: {exc}"
+            with service_results_lock:
+                service_results.append(value)
+
+        service_threads = [
+            threading.Thread(target=concurrent_service_retry) for _ in range(2)
+        ]
+        for service_thread in service_threads:
+            service_thread.start()
+        for service_thread in service_threads:
+            service_thread.join(timeout=20)
+        assert all(not thread.is_alive() for thread in service_threads)
+        assert len(service_results) == 2
+        assert all(not isinstance(result, str) for result in service_results), service_results
+        service_ids = {result[0] for result in service_results if not isinstance(result, str)}
+        replay_states = sorted(result[1] for result in service_results if not isinstance(result, str))
+        assert len(service_ids) == 1
+        assert replay_states == [False, True]
+
         # A user outside the target workspace cannot use the service.
         with conn.transaction():
             conn.execute("SET LOCAL ROLE paddy_app_test")
