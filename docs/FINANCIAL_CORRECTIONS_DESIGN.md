@@ -75,6 +75,7 @@ No application code should treat this proposed document as an implemented API co
 The internal `paddy_app.financial.record_payment_allocation_event` service now:
 - Requires workspace and actor identifiers supplied by verified server-side auth context.
 - Sets transaction-local RLS context; callers must use a restricted, non-owner, non-BYPASSRLS database role.
+- Allows financial writes only for active owner, manager, accountant, or munshi workspace roles.
 - Replays an exact prior operation for the same workspace mutation key and rejects key reuse with a different payload.
 - Inserts the immutable allocation/reversal event and its audit event in the same database transaction.
 - Delegates parent-row locking, payment/document limits, currency, party, direction, and reversal validation to the database trigger.
