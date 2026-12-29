@@ -10,6 +10,12 @@ from uuid import uuid4
 import psycopg
 import pytest
 
+from paddy_app.financial import (
+    AllocationPermissionDenied,
+    IdempotencyConflict,
+    record_payment_allocation_event,
+)
+
 
 MIGRATION = (
     Path(__file__).parents[1] / "migrations" / "0001_core_schema.sql"
@@ -148,6 +154,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         # Apply the expand migration only after legacy data exists.
         conn.execute(financial_correction_migration, prepare=False)
         conn.execute(journal_reversal_migration, prepare=False)
+        conn.execute(
+            "GRANT SELECT, INSERT ON payment_allocation_events TO paddy_app_test"
+        )
 
         legacy_backfill = conn.execute(
             """
@@ -593,6 +602,105 @@ def test_initial_migration_and_workspace_isolation() -> None:
             (event_payment_id,),
         ).fetchone()
         assert event_net == (80,)
+
+        # The application service must write the allocation and audit row
+        # atomically, safely replay identical requests, and reject key reuse.
+        service_mutation_id = uuid4()
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            created_event = record_payment_allocation_event(
+                conn,
+                workspace_id=workspace_a,
+                actor_user_id=user_a,
+                payment_id=event_payment_id,
+                trade_document_id=event_document_id,
+                amount="10.00",
+                client_mutation_id=service_mutation_id,
+                reason="Service integration allocation",
+            )
+            assert created_event.replayed is False
+            replayed_event = record_payment_allocation_event(
+                conn,
+                workspace_id=workspace_a,
+                actor_user_id=user_a,
+                payment_id=event_payment_id,
+                trade_document_id=event_document_id,
+                amount=10,
+                client_mutation_id=service_mutation_id,
+                reason="Service integration allocation",
+            )
+            assert replayed_event.id == created_event.id
+            assert replayed_event.replayed is True
+            with pytest.raises(IdempotencyConflict):
+                record_payment_allocation_event(
+                    conn,
+                    workspace_id=workspace_a,
+                    actor_user_id=user_a,
+                    payment_id=event_payment_id,
+                    trade_document_id=event_document_id,
+                    amount=11,
+                    client_mutation_id=service_mutation_id,
+                    reason="Changed payload must not replay",
+                )
+            event_count = conn.execute(
+                "SELECT count(*) FROM payment_allocation_events "
+                "WHERE workspace_id = %s AND client_mutation_id = %s",
+                (workspace_a, service_mutation_id),
+            ).fetchone()
+            audit_count = conn.execute(
+                "SELECT count(*) FROM audit_events "
+                "WHERE workspace_id = %s AND client_mutation_id = %s",
+                (workspace_a, service_mutation_id),
+            ).fetchone()
+            assert event_count == (1,)
+            assert audit_count == (1,)
+
+        # A user outside the target workspace cannot use the service.
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            with pytest.raises(AllocationPermissionDenied):
+                record_payment_allocation_event(
+                    conn,
+                    workspace_id=workspace_a,
+                    actor_user_id=user_b,
+                    payment_id=event_payment_id,
+                    trade_document_id=event_document_id,
+                    amount=1,
+                    client_mutation_id=uuid4(),
+                    reason="Unauthorized actor",
+                )
+
+        # If audit insertion fails, the event insert must roll back too.
+        rollback_mutation_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO audit_events
+                (workspace_id, actor_user_id, entity_type, entity_id,
+                 action, after_data, reason, client_mutation_id)
+            VALUES (%s, %s, 'test', %s, 'create', '{}'::jsonb,
+                    'Pre-existing mutation key', %s)
+            """,
+            (workspace_a, user_a, uuid4(), rollback_mutation_id),
+        )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            with pytest.raises(psycopg.errors.UniqueViolation):
+                record_payment_allocation_event(
+                    conn,
+                    workspace_id=workspace_a,
+                    actor_user_id=user_a,
+                    payment_id=event_payment_id,
+                    trade_document_id=event_document_id,
+                    amount=1,
+                    client_mutation_id=rollback_mutation_id,
+                    reason="Audit failure rollback test",
+                )
+            rolled_back_event = conn.execute(
+                "SELECT count(*) FROM payment_allocation_events "
+                "WHERE workspace_id = %s AND client_mutation_id = %s",
+                (workspace_a, rollback_mutation_id),
+            ).fetchone()
+            assert rolled_back_event == (0,)
 
         # Allocation events must never combine amounts in different currencies.
         currency_mismatch_document_id = uuid4()
