@@ -3,6 +3,7 @@
 # ruff: noqa: I001
 
 import os
+import threading
 from pathlib import Path
 from uuid import uuid4
 
@@ -37,6 +38,18 @@ def test_initial_migration_and_workspace_isolation() -> None:
     function_search_path_migration = (
         MIGRATION.parent / "0006_function_search_path.sql"
     ).read_text(encoding="utf-8")
+    financial_immutability_migration = (
+        MIGRATION.parent / "0007_financial_immutability.sql"
+    ).read_text(encoding="utf-8")
+    payment_allocation_concurrency_migration = (
+        MIGRATION.parent / "0008_payment_allocation_concurrency.sql"
+    ).read_text(encoding="utf-8")
+    financial_correction_migration = (
+        MIGRATION.parent / "0009_financial_correction_events.sql"
+    ).read_text(encoding="utf-8")
+    journal_reversal_migration = (
+        MIGRATION.parent / "0010_journal_reversal_validation.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -45,6 +58,8 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(audit_sync_migration, prepare=False)
         conn.execute(sync_integrity_migration, prepare=False)
         conn.execute(function_search_path_migration, prepare=False)
+        conn.execute(financial_immutability_migration, prepare=False)
+        conn.execute(payment_allocation_concurrency_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -94,6 +109,70 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """,
             (party_a, workspace_a, party_b, workspace_b),
         )
+
+        # Seed a real legacy allocation before migration 0009. The migration
+        # must project this row into exactly one append-only backfill event.
+        legacy_document_id, legacy_payment_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 currency, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'LEGACY-BACKFILL-SALE', %s, 'PKR',
+                    250, 0, 250, 'confirmed', %s, now(), %s)
+            """,
+            (legacy_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction,
+                 amount, currency, method, status, confirmed_by,
+                 confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'LEGACY-BACKFILL-PAY', %s, 'received',
+                    175, 'PKR', 'cash', 'confirmed', %s, now(), %s)
+            """,
+            (legacy_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        legacy_allocation_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO payment_allocations
+                (id, workspace_id, payment_id, trade_document_id, allocated_amount)
+            VALUES (%s, %s, %s, %s, 125)
+            """,
+            (legacy_allocation_id, workspace_a, legacy_payment_id, legacy_document_id),
+        )
+
+        # Apply the expand migration only after legacy data exists.
+        conn.execute(financial_correction_migration, prepare=False)
+        conn.execute(journal_reversal_migration, prepare=False)
+
+        legacy_backfill = conn.execute(
+            """
+            SELECT payment_id, trade_document_id, event_type, amount, source,
+                   actor_user_id, reason
+            FROM payment_allocation_events
+            WHERE source = 'legacy_backfill'
+            """
+        ).fetchall()
+        assert legacy_backfill == [
+            (
+                legacy_payment_id, legacy_document_id, "allocate", 125,
+                "legacy_backfill", None,
+                f"Imported from immutable legacy payment_allocations row {legacy_allocation_id}",
+            )
+        ]
+        legacy_totals = conn.execute(
+            """
+            SELECT
+                (SELECT SUM(allocated_amount) FROM payment_allocations),
+                (SELECT SUM(amount) FROM payment_allocation_events
+                 WHERE source = 'legacy_backfill' AND event_type = 'allocate')
+            """
+        ).fetchone()
+        assert legacy_totals == (125, 125)
 
         # A non-owner, non-BYPASSRLS application role must see only A's rows.
         with conn.transaction():
@@ -198,11 +277,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """
                 INSERT INTO journal_entries
                     (id, workspace_id, entry_number, description, status,
-                     posted_by, posted_at, client_mutation_id)
-                VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'posted',
-                        %s, now(), %s)
+                     client_mutation_id)
+                VALUES (%s, %s, 'JE-1', 'Test balanced entry', 'draft', %s)
                 """,
-                (balanced_entry, workspace_a, user_a, uuid4()),
+                (balanced_entry, workspace_a, uuid4()),
             )
             conn.execute(
                 """
@@ -218,19 +296,97 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     workspace_a, balanced_entry, sales_account,
                 ),
             )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, balanced_entry),
+            )
 
-        # An unbalanced posted entry is rejected at transaction commit.
+        # A valid reversal is a separately posted journal with every
+        # account/currency/party debit and credit side exactly swapped.
+        reversal_entry = uuid4()
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     client_mutation_id, reversal_of_id)
+                VALUES (%s, %s, 'JE-REV-1', 'Exact reversal', 'draft', %s, %s)
+                """,
+                (reversal_entry, workspace_a, uuid4(), balanced_entry),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES
+                    (%s, %s, 1, %s, 'PKR', 0, 1000),
+                    (%s, %s, 2, %s, 'PKR', 1000, 0)
+                """,
+                (
+                    workspace_a, reversal_entry, cash_account,
+                    workspace_a, reversal_entry, sales_account,
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, reversal_entry),
+            )
+
+        # A balanced entry that repeats the original sides is not a reversal.
+        bad_reversal_entry = uuid4()
+        with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     client_mutation_id, reversal_of_id)
+                VALUES (%s, %s, 'JE-REV-BAD', 'Incorrect reversal', 'draft', %s, %s)
+                """,
+                (bad_reversal_entry, workspace_a, uuid4(), balanced_entry),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES
+                    (%s, %s, 1, %s, 'PKR', 1000, 0),
+                    (%s, %s, 2, %s, 'PKR', 0, 1000)
+                """,
+                (
+                    workspace_a, bad_reversal_entry, cash_account,
+                    workspace_a, bad_reversal_entry, sales_account,
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, bad_reversal_entry),
+            )
+
+        # An unbalanced draft journal cannot be posted at transaction commit.
         unbalanced_entry = uuid4()
         with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
             conn.execute(
                 """
                 INSERT INTO journal_entries
                     (id, workspace_id, entry_number, description, status,
-                     posted_by, posted_at, client_mutation_id)
-                VALUES (%s, %s, 'JE-2', 'Test unbalanced entry', 'posted',
-                        %s, now(), %s)
+                     client_mutation_id)
+                VALUES (%s, %s, 'JE-2', 'Test unbalanced entry', 'draft', %s)
                 """,
-                (unbalanced_entry, workspace_a, user_a, uuid4()),
+                (unbalanced_entry, workspace_a, uuid4()),
             )
             conn.execute(
                 """
@@ -240,6 +396,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 VALUES (%s, %s, 1, %s, 'PKR', 500, 0)
                 """,
                 (workspace_a, unbalanced_entry, cash_account),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, unbalanced_entry),
             )
 
         # Payment allocations may never exceed the payment's face value.
@@ -259,10 +423,12 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """
             INSERT INTO payments
                 (id, workspace_id, payment_number, party_id, direction,
-                 amount, method, client_mutation_id)
-            VALUES (%s, %s, 'PAY-1', %s, 'received', 100, 'cash', %s)
+                 amount, method, status, confirmed_by, confirmed_at,
+                 client_mutation_id)
+            VALUES (%s, %s, 'PAY-1', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
             """,
-            (payment_id, workspace_a, party_a, uuid4()),
+            (payment_id, workspace_a, party_a, user_a, uuid4()),
         )
         with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
             conn.execute(
@@ -272,6 +438,185 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 VALUES (%s, %s, %s, 110)
                 """,
                 (workspace_a, payment_id, document_id),
+            )
+
+        conn.execute(
+            """
+            INSERT INTO payment_allocations
+                (workspace_id, payment_id, trade_document_id, allocated_amount)
+            VALUES (%s, %s, %s, 50)
+            """,
+            (workspace_a, payment_id, document_id),
+        )
+
+        # Two concurrent allocations must serialize on the same payment row.
+        concurrent_payment_id = uuid4()
+        concurrent_document_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number,
+                 party_id, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-CONCURRENT', %s, 100, 0, 100,
+                    'confirmed', %s, now(), %s)
+            """,
+            (concurrent_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction,
+                 amount, method, status, confirmed_by, confirmed_at,
+                 client_mutation_id)
+            VALUES (%s, %s, 'PAY-CONCURRENT', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
+            """,
+            (concurrent_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        allocation_barrier = threading.Barrier(2)
+        allocation_results: list[str] = []
+        allocation_result_lock = threading.Lock()
+
+        def concurrent_allocate(target_document_id) -> None:
+            try:
+                with psycopg.connect(database_url) as allocation_conn:
+                    allocation_barrier.wait(timeout=10)
+                    allocation_conn.execute(
+                        """
+                        INSERT INTO payment_allocations
+                            (workspace_id, payment_id, trade_document_id,
+                             allocated_amount)
+                        VALUES (%s, %s, %s, 60)
+                        """,
+                        (workspace_a, concurrent_payment_id, target_document_id),
+                    )
+                result = "committed"
+            except psycopg.errors.CheckViolation:
+                result = "rejected"
+            with allocation_result_lock:
+                allocation_results.append(result)
+
+        allocation_threads = [
+            threading.Thread(target=concurrent_allocate, args=(target_id,))
+            for target_id in (document_id, concurrent_document_id)
+        ]
+        for allocation_thread in allocation_threads:
+            allocation_thread.start()
+        for allocation_thread in allocation_threads:
+            allocation_thread.join(timeout=20)
+        assert all(not thread.is_alive() for thread in allocation_threads)
+        assert sorted(allocation_results) == ["committed", "rejected"]
+        concurrent_total = conn.execute(
+            "SELECT COALESCE(SUM(allocated_amount), 0) FROM payment_allocations "
+            "WHERE payment_id = %s",
+            (concurrent_payment_id,),
+        ).fetchone()
+        assert concurrent_total == (60,)
+
+ 
+        # Append-only allocation events support partial allocation and bounded reversal.
+        event_payment_id, event_document_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 subtotal, deductions, total_amount, status, confirmed_by,
+                 confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-EVENT', %s, 100, 0, 100,
+                    'confirmed', %s, now(), %s)
+            """,
+            (event_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction, amount,
+                 method, status, confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'PAY-EVENT', %s, 'received', 100, 'cash',
+                    'confirmed', %s, now(), %s)
+            """,
+            (event_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        allocation_event_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (id, workspace_id, payment_id, trade_document_id, event_type,
+                 amount, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, %s, 'allocate', 70, %s, %s, 'Initial partial allocation')
+            """,
+            (allocation_event_id, workspace_a, event_payment_id,
+             event_document_id, uuid4(), user_a),
+        )
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (workspace_id, payment_id, trade_document_id, event_type,
+                 amount, reverses_event_id, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, 'reverse', 20, %s, %s, %s, 'Correct partial allocation')
+            """,
+            (workspace_a, event_payment_id, event_document_id,
+             allocation_event_id, uuid4(), user_a),
+        )
+        # Remaining net capacity is 50 on the original allocation and 80 overall.
+        conn.execute(
+            """
+            INSERT INTO payment_allocation_events
+                (workspace_id, payment_id, trade_document_id, event_type,
+                 amount, client_mutation_id, actor_user_id, reason)
+            VALUES (%s, %s, %s, 'allocate', 30, %s, %s, 'Second partial allocation')
+            """,
+            (workspace_a, event_payment_id, event_document_id, uuid4(), user_a),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute(
+                """
+                INSERT INTO payment_allocation_events
+                    (workspace_id, payment_id, trade_document_id, event_type,
+                     amount, reverses_event_id, client_mutation_id, actor_user_id, reason)
+                VALUES (%s, %s, %s, 'reverse', 60, %s, %s, %s, 'Excess reversal')
+                """,
+                (workspace_a, event_payment_id, event_document_id,
+                 allocation_event_id, uuid4(), user_a),
+            )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payment_allocation_events SET amount = 1 WHERE id = %s",
+                (allocation_event_id,),
+            )
+        event_net = conn.execute(
+            """
+            SELECT SUM(CASE WHEN event_type = 'allocate' THEN amount ELSE -amount END)
+            FROM payment_allocation_events WHERE payment_id = %s
+            """,
+            (event_payment_id,),
+        ).fetchone()
+        assert event_net == (80,)
+
+        # Allocation events must never combine amounts in different currencies.
+        currency_mismatch_document_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 currency, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-USD-MISMATCH', %s, 'USD',
+                    100, 0, 100, 'confirmed', %s, now(), %s)
+            """,
+            (currency_mismatch_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO payment_allocation_events
+                    (workspace_id, payment_id, trade_document_id, event_type,
+                     amount, client_mutation_id, actor_user_id, reason)
+                VALUES (%s, %s, %s, 'allocate', 1, %s, %s, 'Currency mismatch test')
+                """,
+                (workspace_a, event_payment_id, currency_mismatch_document_id,
+                 uuid4(), user_a),
             )
 
         # Stock on hand is derived from immutable, confirmed-document movements.
@@ -284,6 +629,16 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """,
             (unit_id, workspace_a),
         )
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                """
+                INSERT INTO trade_document_lines
+                    (workspace_id, document_id, line_number, item_description,
+                     quantity, unit_id, rate, rate_unit_id, line_amount)
+                VALUES (%s, %s, 1, 'Paddy', 10, %s, 5, %s, 50)
+                """,
+                (workspace_a, document_id, unit_id, unit_id),
+            )
         conn.execute(
             """
             INSERT INTO godowns (id, workspace_id, name)
@@ -297,11 +652,11 @@ def test_initial_migration_and_workspace_isolation() -> None:
             INSERT INTO trade_documents
                 (id, workspace_id, document_type, document_number, party_id,
                  godown_id, subtotal, deductions, total_amount, status,
-                 confirmed_by, confirmed_at, client_mutation_id)
+                 client_mutation_id)
             VALUES (%s, %s, 'purchase', 'PUR-1', %s, %s, 500, 0, 500,
-                    'confirmed', %s, now(), %s)
+                    'draft', %s)
             """,
-            (purchase_id, workspace_a, party_a, godown_id, user_a, uuid4()),
+            (purchase_id, workspace_a, party_a, godown_id, uuid4()),
         )
         conn.execute(
             """
@@ -311,6 +666,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
             VALUES (%s, %s, %s, 1, 'Paddy', 50, %s, 10, %s, 500)
             """,
             (purchase_line_id, workspace_a, purchase_id, unit_id, unit_id),
+        )
+        conn.execute(
+            """
+            UPDATE trade_documents
+            SET status = 'confirmed', confirmed_by = %s, confirmed_at = now()
+            WHERE id = %s
+            """,
+            (user_a, purchase_id),
         )
         stock_id = uuid4()
         conn.execute(
@@ -448,4 +811,72 @@ def test_initial_migration_and_workspace_isolation() -> None:
             conn.execute(
                 "UPDATE audit_events SET action = 'update' WHERE id = %s",
                 (audit_id,),
+            )
+
+
+        # Financial correction safeguards: confirmed records must be corrected
+        # through explicit reversal/adjustment workflows, never overwritten.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE journal_entries SET description = 'silently edited' "
+                "WHERE id = %s",
+                (balanced_entry,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE journal_lines SET debit = 900 "
+                "WHERE journal_entry_id = %s AND line_number = 1",
+                (balanced_entry,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES (%s, %s, 3, %s, 'PKR', 10, 0)
+                """,
+                (workspace_a, balanced_entry, cash_account),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM journal_entries WHERE id = %s",
+                (balanced_entry,),
+            )
+
+        # A confirmed sale's financial values and identity are historical facts.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE trade_documents SET total_amount = 999 "
+                "WHERE id = %s",
+                (document_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM trade_documents WHERE id = %s",
+                (document_id,),
+            )
+
+        # A confirmed payment cannot be edited or cancelled in place.
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payments SET amount = 99 WHERE id = %s",
+                (payment_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "UPDATE payment_allocations SET allocated_amount = 60 "
+                "WHERE payment_id = %s",
+                (payment_id,),
+            )
+
+        with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState):
+            conn.execute(
+                "DELETE FROM payment_allocations WHERE payment_id = %s",
+                (payment_id,),
             )
