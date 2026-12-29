@@ -24,6 +24,10 @@ class IdempotencyConflict(ValueError):
     """A mutation key was reused with a different operation."""
 
 
+class AllocationPermissionDenied(PermissionError):
+    """The actor is not allowed to change workspace financial records."""
+
+
 @dataclass(frozen=True, slots=True)
 class AllocationEventResult:
     id: UUID
@@ -81,6 +85,22 @@ def record_payment_allocation_event(
         )
 
         with connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT role
+                FROM workspace_members
+                WHERE workspace_id = %s AND user_id = %s AND status = 'active'
+                """,
+                (workspace_id, actor_user_id),
+            )
+            membership = cursor.fetchone()
+            if membership is None or membership["role"] not in {
+                "owner", "manager", "accountant", "munshi"
+            }:
+                raise AllocationPermissionDenied(
+                    "Actor cannot change financial records in this workspace"
+                )
+
             cursor.execute(
                 """
                 SELECT id, workspace_id, payment_id, trade_document_id,
