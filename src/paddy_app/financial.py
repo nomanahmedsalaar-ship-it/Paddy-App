@@ -13,6 +13,7 @@ from uuid import UUID
 
 from psycopg import Connection
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
 class AllocationInputError(ValueError):
@@ -154,7 +155,15 @@ def record_payment_allocation_event(
                         "reverses_event_id": (
                             str(reverses_event_id) if reverses_event_id else None
                         ),
-                    },
+                    Jsonb({
+                        "payment_id": str(payment_id),
+                        "trade_document_id": str(trade_document_id),
+                        "event_type": event_type,
+                        "amount": str(normalized_amount),
+                        "reverses_event_id": (
+                            str(reverses_event_id) if reverses_event_id else None
+                        ),
+                    }),
                     normalized_reason, client_mutation_id,
                 ),
             )
