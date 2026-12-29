@@ -239,18 +239,17 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 (user_a, balanced_entry),
             )
 
-        # An unbalanced posted entry is rejected at transaction commit.
+        # An unbalanced draft journal cannot be posted at transaction commit.
         unbalanced_entry = uuid4()
         with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
             conn.execute(
                 """
                 INSERT INTO journal_entries
                     (id, workspace_id, entry_number, description, status,
-                     posted_by, posted_at, client_mutation_id)
-                VALUES (%s, %s, 'JE-2', 'Test unbalanced entry', 'posted',
-                        %s, now(), %s)
+                     client_mutation_id)
+                VALUES (%s, %s, 'JE-2', 'Test unbalanced entry', 'draft', %s)
                 """,
-                (unbalanced_entry, workspace_a, user_a, uuid4()),
+                (unbalanced_entry, workspace_a, uuid4()),
             )
             conn.execute(
                 """
@@ -260,6 +259,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 VALUES (%s, %s, 1, %s, 'PKR', 500, 0)
                 """,
                 (workspace_a, unbalanced_entry, cash_account),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, unbalanced_entry),
             )
 
         # Payment allocations may never exceed the payment's face value.
