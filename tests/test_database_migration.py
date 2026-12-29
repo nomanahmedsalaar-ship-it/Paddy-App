@@ -343,7 +343,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
 
         # A balanced entry that repeats the original sides is not a reversal.
         bad_reversal_entry = uuid4()
-        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+        with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
             conn.execute(
                 """
                 INSERT INTO journal_entries
