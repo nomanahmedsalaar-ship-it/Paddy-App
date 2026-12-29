@@ -100,6 +100,13 @@ def record_payment_allocation_event(
                     "Actor cannot change financial records in this workspace"
                 )
 
+            # Serialize identical mutation keys before reading. The unique
+            # constraint remains the final integrity guard; the transaction lock
+            # makes concurrent retries resolve to the same stored event.
+            cursor.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s), hashtext(%s))",
+                (str(workspace_id), str(client_mutation_id)),
+            )
             cursor.execute(
                 """
                 SELECT id, workspace_id, payment_id, trade_document_id,
