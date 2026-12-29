@@ -450,6 +450,31 @@ def test_initial_migration_and_workspace_isolation() -> None:
         ).fetchone()
         assert event_net == (80,)
 
+        # Allocation events must never combine amounts in different currencies.
+        currency_mismatch_document_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 currency, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'SALE-USD-MISMATCH', %s, 'USD',
+                    100, 0, 100, 'confirmed', %s, now(), %s)
+            """,
+            (currency_mismatch_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO payment_allocation_events
+                    (workspace_id, payment_id, trade_document_id, event_type,
+                     amount, client_mutation_id, actor_user_id, reason)
+                VALUES (%s, %s, %s, 'allocate', 1, %s, %s, 'Currency mismatch test')
+                """,
+                (workspace_a, event_payment_id, currency_mismatch_document_id,
+                 uuid4(), user_a),
+            )
+
         # Stock on hand is derived from immutable, confirmed-document movements.
         unit_id, godown_id = uuid4(), uuid4()
         conn.execute(
