@@ -515,11 +515,11 @@ def test_initial_migration_and_workspace_isolation() -> None:
             INSERT INTO trade_documents
                 (id, workspace_id, document_type, document_number, party_id,
                  godown_id, subtotal, deductions, total_amount, status,
-                 confirmed_by, confirmed_at, client_mutation_id)
+                 client_mutation_id)
             VALUES (%s, %s, 'purchase', 'PUR-1', %s, %s, 500, 0, 500,
-                    'confirmed', %s, now(), %s)
+                    'draft', %s)
             """,
-            (purchase_id, workspace_a, party_a, godown_id, user_a, uuid4()),
+            (purchase_id, workspace_a, party_a, godown_id, uuid4()),
         )
         conn.execute(
             """
@@ -529,6 +529,14 @@ def test_initial_migration_and_workspace_isolation() -> None:
             VALUES (%s, %s, %s, 1, 'Paddy', 50, %s, 10, %s, 500)
             """,
             (purchase_line_id, workspace_a, purchase_id, unit_id, unit_id),
+        )
+        conn.execute(
+            """
+            UPDATE trade_documents
+            SET status = 'confirmed', confirmed_by = %s, confirmed_at = now()
+            WHERE id = %s
+            """,
+            (user_a, purchase_id),
         )
         stock_id = uuid4()
         conn.execute(
