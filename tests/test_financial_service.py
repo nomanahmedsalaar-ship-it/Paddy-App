@@ -10,9 +10,9 @@ from paddy_app.financial import AllocationInputError, _positive_amount
     ("value", "expected"),
     [
         ("0.01", Decimal("0.01")),
-        ("125", Decimal("125")),
+        ("125", Decimal(125)),
         (Decimal("12.30"), Decimal("12.30")),
-        (7, Decimal("7")),
+        (7, Decimal(7)),
     ],
 )
 def test_positive_amount_accepts_money_precision(value, expected):
