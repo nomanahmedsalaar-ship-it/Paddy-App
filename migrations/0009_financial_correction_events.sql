@@ -74,6 +74,8 @@ DECLARE
     event_count BIGINT;
     legacy_total NUMERIC(20, 2);
     event_total NUMERIC(20, 2);
+    payment_mismatches BIGINT;
+    document_mismatches BIGINT;
 BEGIN
     SELECT COUNT(*), COALESCE(SUM(allocated_amount), 0)
       INTO legacy_count, legacy_total
@@ -90,6 +92,43 @@ BEGIN
             legacy_count, event_count, legacy_total, event_total
             USING ERRCODE = '23514';
     END IF;
+
+    -- Global totals can hide allocations assigned to the wrong parent. Verify
+    -- the projection independently for every payment and every document.
+    SELECT COUNT(*) INTO payment_mismatches
+    FROM (
+        SELECT payment_id, SUM(amount) AS amount
+        FROM payment_allocation_events
+        WHERE source = 'legacy_backfill' AND event_type = 'allocate'
+        GROUP BY payment_id
+    ) events
+    FULL JOIN (
+        SELECT payment_id, SUM(allocated_amount) AS amount
+        FROM payment_allocations
+        GROUP BY payment_id
+    ) legacy USING (payment_id)
+    WHERE events.amount IS DISTINCT FROM legacy.amount;
+
+    SELECT COUNT(*) INTO document_mismatches
+    FROM (
+        SELECT trade_document_id, SUM(amount) AS amount
+        FROM payment_allocation_events
+        WHERE source = 'legacy_backfill' AND event_type = 'allocate'
+        GROUP BY trade_document_id
+    ) events
+    FULL JOIN (
+        SELECT trade_document_id, SUM(allocated_amount) AS amount
+        FROM payment_allocations
+        GROUP BY trade_document_id
+    ) legacy USING (trade_document_id)
+    WHERE events.amount IS DISTINCT FROM legacy.amount;
+
+    IF payment_mismatches <> 0 OR document_mismatches <> 0 THEN
+        RAISE EXCEPTION
+            'Legacy allocation backfill parent mismatch: payments %, documents %',
+            payment_mismatches, document_mismatches
+            USING ERRCODE = '23514';
+    END IF;
 END;
 $$;
 
@@ -102,6 +141,8 @@ DECLARE
     p_direction TEXT;
     p_status TEXT;
     p_amount NUMERIC(20, 2);
+    p_currency CHAR(3);
+    d_currency CHAR(3);
     d_party UUID;
     d_type TEXT;
     d_status TEXT;
@@ -112,8 +153,8 @@ DECLARE
     already_reversed NUMERIC(20, 2);
 BEGIN
     -- Consistent lock order: payment first, then trade document.
-    SELECT party_id, direction, status, amount
-      INTO p_party, p_direction, p_status, p_amount
+    SELECT party_id, direction, status, amount, currency
+      INTO p_party, p_direction, p_status, p_amount, p_currency
     FROM payments
     WHERE workspace_id = NEW.workspace_id AND id = NEW.payment_id
     FOR UPDATE;
@@ -123,8 +164,8 @@ BEGIN
             USING ERRCODE = '23503';
     END IF;
 
-    SELECT party_id, document_type, status, total_amount
-      INTO d_party, d_type, d_status, d_total
+    SELECT party_id, document_type, status, total_amount, currency
+      INTO d_party, d_type, d_status, d_total, d_currency
     FROM trade_documents
     WHERE workspace_id = NEW.workspace_id AND id = NEW.trade_document_id
     FOR UPDATE;
@@ -138,6 +179,11 @@ BEGIN
        OR (p_direction = 'received' AND d_type <> 'sale')
        OR (p_direction = 'paid' AND d_type <> 'purchase') THEN
         RAISE EXCEPTION 'Payment and document party/direction do not match'
+            USING ERRCODE = '23514';
+    END IF;
+
+    IF p_currency IS DISTINCT FROM d_currency THEN
+        RAISE EXCEPTION 'Payment and trade document currencies must match'
             USING ERRCODE = '23514';
     END IF;
 
