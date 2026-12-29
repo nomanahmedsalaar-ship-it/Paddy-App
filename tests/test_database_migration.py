@@ -60,8 +60,6 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(function_search_path_migration, prepare=False)
         conn.execute(financial_immutability_migration, prepare=False)
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
-        conn.execute(financial_correction_migration, prepare=False)
-        conn.execute(journal_reversal_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -111,6 +109,70 @@ def test_initial_migration_and_workspace_isolation() -> None:
             """,
             (party_a, workspace_a, party_b, workspace_b),
         )
+
+        # Seed a real legacy allocation before migration 0009. The migration
+        # must project this row into exactly one append-only backfill event.
+        legacy_document_id, legacy_payment_id = uuid4(), uuid4()
+        conn.execute(
+            """
+            INSERT INTO trade_documents
+                (id, workspace_id, document_type, document_number, party_id,
+                 currency, subtotal, deductions, total_amount, status,
+                 confirmed_by, confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'sale', 'LEGACY-BACKFILL-SALE', %s, 'PKR',
+                    250, 0, 250, 'confirmed', %s, now(), %s)
+            """,
+            (legacy_document_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        conn.execute(
+            """
+            INSERT INTO payments
+                (id, workspace_id, payment_number, party_id, direction,
+                 amount, currency, method, status, confirmed_by,
+                 confirmed_at, client_mutation_id)
+            VALUES (%s, %s, 'LEGACY-BACKFILL-PAY', %s, 'received',
+                    175, 'PKR', 'cash', 'confirmed', %s, now(), %s)
+            """,
+            (legacy_payment_id, workspace_a, party_a, user_a, uuid4()),
+        )
+        legacy_allocation_id = uuid4()
+        conn.execute(
+            """
+            INSERT INTO payment_allocations
+                (id, workspace_id, payment_id, trade_document_id, allocated_amount)
+            VALUES (%s, %s, %s, %s, 125)
+            """,
+            (legacy_allocation_id, workspace_a, legacy_payment_id, legacy_document_id),
+        )
+
+        # Apply the expand migration only after legacy data exists.
+        conn.execute(financial_correction_migration, prepare=False)
+        conn.execute(journal_reversal_migration, prepare=False)
+
+        legacy_backfill = conn.execute(
+            """
+            SELECT payment_id, trade_document_id, event_type, amount, source,
+                   actor_user_id, reason
+            FROM payment_allocation_events
+            WHERE source = 'legacy_backfill'
+            """
+        ).fetchall()
+        assert legacy_backfill == [
+            (
+                legacy_payment_id, legacy_document_id, "allocate", 125,
+                "legacy_backfill", None,
+                f"Imported from immutable legacy payment_allocations row {legacy_allocation_id}",
+            )
+        ]
+        legacy_totals = conn.execute(
+            """
+            SELECT
+                (SELECT SUM(allocated_amount) FROM payment_allocations),
+                (SELECT SUM(amount) FROM payment_allocation_events
+                 WHERE source = 'legacy_backfill' AND event_type = 'allocate')
+            """
+        ).fetchone()
+        assert legacy_totals == (125, 125)
 
         # A non-owner, non-BYPASSRLS application role must see only A's rows.
         with conn.transaction():
