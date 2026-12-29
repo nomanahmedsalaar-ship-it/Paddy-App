@@ -243,6 +243,77 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 (user_a, balanced_entry),
             )
 
+        # A valid reversal is a separately posted journal with every
+        # account/currency/party debit and credit side exactly swapped.
+        reversal_entry = uuid4()
+        with conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     client_mutation_id, reversal_of_id)
+                VALUES (%s, %s, 'JE-REV-1', 'Exact reversal', 'draft', %s, %s)
+                """,
+                (reversal_entry, workspace_a, uuid4(), balanced_entry),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES
+                    (%s, %s, 1, %s, 'PKR', 0, 1000),
+                    (%s, %s, 2, %s, 'PKR', 1000, 0)
+                """,
+                (
+                    workspace_a, reversal_entry, cash_account,
+                    workspace_a, reversal_entry, sales_account,
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, reversal_entry),
+            )
+
+        # A balanced entry that repeats the original sides is not a reversal.
+        bad_reversal_entry = uuid4()
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                """
+                INSERT INTO journal_entries
+                    (id, workspace_id, entry_number, description, status,
+                     client_mutation_id, reversal_of_id)
+                VALUES (%s, %s, 'JE-REV-BAD', 'Incorrect reversal', 'draft', %s, %s)
+                """,
+                (bad_reversal_entry, workspace_a, uuid4(), balanced_entry),
+            )
+            conn.execute(
+                """
+                INSERT INTO journal_lines
+                    (workspace_id, journal_entry_id, line_number, account_id,
+                     currency, debit, credit)
+                VALUES
+                    (%s, %s, 1, %s, 'PKR', 1000, 0),
+                    (%s, %s, 2, %s, 'PKR', 0, 1000)
+                """,
+                (
+                    workspace_a, bad_reversal_entry, cash_account,
+                    workspace_a, bad_reversal_entry, sales_account,
+                ),
+            )
+            conn.execute(
+                """
+                UPDATE journal_entries
+                SET status = 'posted', posted_by = %s, posted_at = now()
+                WHERE id = %s
+                """,
+                (user_a, bad_reversal_entry),
+            )
+
         # An unbalanced draft journal cannot be posted at transaction commit.
         unbalanced_entry = uuid4()
         with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
