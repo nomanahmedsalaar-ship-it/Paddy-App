@@ -1,6 +1,6 @@
 # Financial Corrections and Payment Allocation Event Design
 
-Status: proposed design for review; not a production migration.
+Status: database guards merged; transactional allocation service in implementation review. No public financial endpoint is enabled yet.
 
 ## Goals
 
@@ -69,3 +69,14 @@ The existing audit table is append-only but currently has no reason column. Add 
 - Migration is rerunnable/idempotent where applicable and legacy data remains unchanged.
 
 No application code should treat this proposed document as an implemented API contract until migrations and service tests exist.
+
+## Service-layer implementation (current branch)
+
+The internal `paddy_app.financial.record_payment_allocation_event` service now:
+- Requires workspace and actor identifiers supplied by verified server-side auth context.
+- Sets transaction-local RLS context; callers must use a restricted, non-owner, non-BYPASSRLS database role.
+- Replays an exact prior operation for the same workspace mutation key and rejects key reuse with a different payload.
+- Inserts the immutable allocation/reversal event and its audit event in the same database transaction.
+- Delegates parent-row locking, payment/document limits, currency, party, direction, and reversal validation to the database trigger.
+
+This is deliberately a service primitive, not a public HTTP route. The current API has no completed authenticated session/workspace authorization layer. Do not expose financial writes until verified Google identity is exchanged for a server-controlled session, workspace membership/role checks are enforced, and PostgreSQL integration tests exercise rollback, idempotent replay, key conflicts, and concurrent service calls through the restricted application role.
