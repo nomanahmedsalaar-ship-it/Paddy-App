@@ -191,7 +191,7 @@ def current_user(authorization: str | None = Header(default=None)) -> dict[str, 
 def create_workspace(
     payload: WorkspaceSetupRequest,
     authorization: str | None = Header(default=None),
-) -> dict[str, str]:
+) -> dict[str, object]:
     """Create the first workspace for the authenticated account."""
     token = _bearer_token(authorization)
     try:
