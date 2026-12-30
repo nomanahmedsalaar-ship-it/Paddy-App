@@ -25,17 +25,17 @@ class PaddyAuthSession {
 
 class PaddyAuthService {
   PaddyAuthService({http.Client? client, FlutterSecureStorage? storage})
-      : _client = client ?? http.Client(),
-        _storage = storage ?? FlutterSecureStorage();
+    : _client = client ?? http.Client(),
+      _storage = storage ?? FlutterSecureStorage();
 
   static const _tokenKey = 'paddy.session.token';
   static const _apiUrlKey = 'paddy.session.api_url';
   static const _workspaceSetupKey = 'paddy.session.needs_workspace_setup';
-  static final Future<void> _googleInitialization =
-      GoogleSignIn.instance.initialize(
-    serverClientId:
-        _googleServerClientId.isEmpty ? null : _googleServerClientId,
-  );
+  static final Future<void> _googleInitialization = GoogleSignIn.instance
+      .initialize(
+        serverClientId:
+            _googleServerClientId.isEmpty ? null : _googleServerClientId,
+      );
 
   final http.Client _client;
   final FlutterSecureStorage _storage;
@@ -50,7 +50,8 @@ class PaddyAuthService {
         uri.fragment.isNotEmpty) {
       throw const FormatException('Server address durust nahi hai.');
     }
-    final isLocalDevelopment = uri.host == 'localhost' ||
+    final isLocalDevelopment =
+        uri.host == 'localhost' ||
         uri.host == '127.0.0.1' ||
         uri.host == '10.0.2.2';
     if (uri.scheme != 'https' &&
@@ -116,10 +117,7 @@ class PaddyAuthService {
     final workspaces = _workspacesFrom(body['workspaces']);
     await _storage.write(key: _tokenKey, value: token);
     await _storage.write(key: _apiUrlKey, value: baseUrl);
-    await _storage.write(
-      key: _workspaceSetupKey,
-      value: needsSetup.toString(),
-    );
+    await _storage.write(key: _workspaceSetupKey, value: needsSetup.toString());
     return PaddyAuthSession(
       token: token,
       apiBaseUrl: baseUrl,
@@ -150,10 +148,7 @@ class PaddyAuthService {
     }
     final needsSetup = user['needs_workspace_setup'] == true;
     final workspaces = _workspacesFrom(body['workspaces']);
-    await _storage.write(
-      key: _workspaceSetupKey,
-      value: needsSetup.toString(),
-    );
+    await _storage.write(key: _workspaceSetupKey, value: needsSetup.toString());
     return PaddyAuthSession(
       token: token,
       apiBaseUrl: apiUrl,
@@ -188,7 +183,7 @@ class PaddyAuthService {
       final response = await _client
           .post(
             Uri.parse('${session.apiBaseUrl}/auth/logout'),
-            headers: {'Authorization': 'Bearer ${session.token}'},
+            headers: {'Authorization': 'Bearer $token'},
           )
           .timeout(const Duration(seconds: 10));
       _decodeResponse(response);
@@ -225,7 +220,8 @@ class AuthGate extends StatefulWidget {
     BuildContext context,
     Future<void> Function() onLogout,
     List<Map<String, dynamic>> workspaces,
-  ) homeBuilder;
+  )
+  homeBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -309,9 +305,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_restoreError != null) {
       return Scaffold(
@@ -359,11 +353,7 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({
-    required this.auth,
-    required this.onSignedIn,
-    super.key,
-  });
+  const LoginPage({required this.auth, required this.onSignedIn, super.key});
 
   final PaddyAuthService auth;
   final ValueChanged<PaddyAuthSession> onSignedIn;
@@ -447,13 +437,14 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _busy ? null : _signIn,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login),
+                    icon:
+                        _busy
+                            ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.login),
                     label: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Text(
@@ -594,16 +585,14 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                   value: 'trader',
                   child: Text('Trader / Aarthi'),
                 ),
-                DropdownMenuItem(
-                  value: 'mixed',
-                  child: Text('Dono / Mixed'),
-                ),
+                DropdownMenuItem(value: 'mixed', child: Text('Dono / Mixed')),
               ],
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      if (value != null) setState(() => _type = value);
-                    },
+              onChanged:
+                  _busy
+                      ? null
+                      : (value) {
+                        if (value != null) setState(() => _type = value);
+                      },
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -685,10 +674,7 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
     final workspaces = _workspacesFrom(body['workspaces']);
     await _storage.write(key: _tokenKey, value: token);
     await _storage.write(key: _apiUrlKey, value: baseUrl);
-    await _storage.write(
-      key: _workspaceSetupKey,
-      value: needsSetup.toString(),
-    );
+    await _storage.write(key: _workspaceSetupKey, value: needsSetup.toString());
     return PaddyAuthSession(
       token: token,
       apiBaseUrl: baseUrl,
@@ -719,10 +705,7 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
     }
     final needsSetup = user['needs_workspace_setup'] == true;
     final workspaces = _workspacesFrom(body['workspaces']);
-    await _storage.write(
-      key: _workspaceSetupKey,
-      value: needsSetup.toString(),
-    );
+    await _storage.write(key: _workspaceSetupKey, value: needsSetup.toString());
     return PaddyAuthSession(
       token: token,
       apiBaseUrl: apiUrl,
@@ -757,7 +740,7 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
       final response = await _client
           .post(
             Uri.parse('${session.apiBaseUrl}/auth/logout'),
-            headers: {'Authorization': 'Bearer ${session.token}'},
+            headers: {'Authorization': 'Bearer $token'},
           )
           .timeout(const Duration(seconds: 10));
       _decodeResponse(response);
@@ -794,7 +777,8 @@ class AuthGate extends StatefulWidget {
     BuildContext context,
     Future<void> Function() onLogout,
     List<Map<String, dynamic>> workspaces,
-  ) homeBuilder;
+  )
+  homeBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -878,9 +862,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_restoreError != null) {
       return Scaffold(
@@ -928,11 +910,7 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({
-    required this.auth,
-    required this.onSignedIn,
-    super.key,
-  });
+  const LoginPage({required this.auth, required this.onSignedIn, super.key});
 
   final PaddyAuthService auth;
   final ValueChanged<PaddyAuthSession> onSignedIn;
@@ -1016,13 +994,14 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _busy ? null : _signIn,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.login),
+                    icon:
+                        _busy
+                            ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.login),
                     label: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Text(
@@ -1163,16 +1142,14 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                   value: 'trader',
                   child: Text('Trader / Aarthi'),
                 ),
-                DropdownMenuItem(
-                  value: 'mixed',
-                  child: Text('Dono / Mixed'),
-                ),
+                DropdownMenuItem(value: 'mixed', child: Text('Dono / Mixed')),
               ],
-              onChanged: _busy
-                  ? null
-                  : (value) {
-                      if (value != null) setState(() => _type = value);
-                    },
+              onChanged:
+                  _busy
+                      ? null
+                      : (value) {
+                        if (value != null) setState(() => _type = value);
+                      },
             ),
             const SizedBox(height: 24),
             FilledButton(
