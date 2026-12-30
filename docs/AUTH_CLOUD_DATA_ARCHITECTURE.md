@@ -152,11 +152,11 @@ If a user's email address changes, the stable Google subject preserves identity.
 The current implementation adds:
 
 - `POST /auth/google`: verifies a Google ID token on the backend, provisions or finds the local account by the stable Google `sub`, and issues a cryptographically random opaque bearer session.
-- `GET /auth/me`: resolves the account only from the bearer session.
+- `GET /auth/me`: resolves the account and returns only its active workspace memberships from the bearer session.
 - `POST /auth/workspace`: creates the first farmer, trader, or mixed workspace for the authenticated account and assigns its owner membership.
 - `POST /auth/logout`: revokes the current session only.
 - `auth_sessions`: stores SHA-256 token digests, a 30-day expiry, last-use and revocation timestamps; raw bearer tokens are never persisted.
-- Restricted `SECURITY DEFINER` functions in `app_private` perform the narrowly scoped identity/session operations needed before a user RLS context exists. They do not accept a client-supplied user ID.
+- Restricted `SECURITY DEFINER` functions in `app_private` perform the narrowly scoped identity/session/workspace operations needed before a user RLS context exists. They do not accept a client-supplied user ID.
 
 ### Database deployment requirements
 
@@ -175,6 +175,7 @@ GRANT EXECUTE ON FUNCTION app_private.auth_login_google(TEXT, TEXT, TEXT, TIMEST
 GRANT EXECUTE ON FUNCTION app_private.auth_session_user(TEXT) TO paddy_api;
 GRANT EXECUTE ON FUNCTION app_private.auth_logout(TEXT) TO paddy_api;
 GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_list_workspaces(TEXT) TO paddy_api;
 REVOKE ALL ON TABLE public.auth_sessions FROM paddy_api;
 ```
 
