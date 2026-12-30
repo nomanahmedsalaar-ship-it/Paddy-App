@@ -56,7 +56,7 @@ class PaddyAuthService {
       throw const FormatException('Server address HTTPS hona zaroori hai.');
     }
     return uri
-        .replace(path: '', query: '', fragment: '')
+        .replace(query: '', fragment: '')
         .toString()
         .replaceFirst(RegExp(r'/+$'), '');
   }
