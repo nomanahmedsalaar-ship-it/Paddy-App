@@ -49,9 +49,13 @@ def _auth_database_error(exc: psycopg.Error) -> HTTPException:
     if exc.sqlstate == "28000":
         return HTTPException(status_code=401, detail="Session or account is not active")
     if exc.sqlstate == "23505":
-        return HTTPException(status_code=409, detail="Workspace setup is already complete")
+        return HTTPException(
+            status_code=409, detail="Workspace setup is already complete"
+        )
     if exc.sqlstate == "22023":
-        return HTTPException(status_code=422, detail="Invalid authentication or workspace details")
+        return HTTPException(
+            status_code=422, detail="Invalid authentication or workspace details"
+        )
     return HTTPException(status_code=503, detail="Authentication service unavailable")
 
 
@@ -80,7 +84,9 @@ def google_login(payload: GoogleLoginRequest) -> dict[str, object]:
     try:
         identity = verify_google_id_token(payload.credential)
     except InvalidGoogleToken as exc:
-        raise HTTPException(status_code=401, detail="Google sign-in was not verified") from exc
+        raise HTTPException(
+            status_code=401, detail="Google sign-in was not verified"
+        ) from exc
     except RuntimeError as exc:
         raise HTTPException(
             status_code=503, detail="Google sign-in is not configured"
