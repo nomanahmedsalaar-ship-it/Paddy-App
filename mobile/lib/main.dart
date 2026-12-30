@@ -21,16 +21,24 @@ class PaddyApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF7F8F5),
       ),
       home: AuthGate(
-        homeBuilder: (context, onLogout) => WorkspacePage(onLogout: onLogout),
+        homeBuilder: (context, onLogout, workspaces) => WorkspacePage(
+          onLogout: onLogout,
+          workspaces: workspaces,
+        ),
       ),
     );
   }
 }
 
 class WorkspacePage extends StatelessWidget {
-  const WorkspacePage({this.onLogout, super.key});
+  const WorkspacePage({
+    this.onLogout,
+    this.workspaces = const [],
+    super.key,
+  });
 
   final Future<void> Function()? onLogout;
+  final List<Map<String, dynamic>> workspaces;
 
   @override
   Widget build(BuildContext context) {
@@ -60,29 +68,65 @@ class WorkspacePage extends StatelessWidget {
               const Text('Apna kaam asaan alfaaz mein record karein.',
                   style: TextStyle(fontSize: 18)),
               const SizedBox(height: 28),
-              _WorkspaceCard(
-                title: 'Tijarat / Trader',
-                subtitle: 'Kharid, farokht, stock aur hisaab',
-                icon: Icons.storefront,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const MunshiHome(workspace: 'Trader'),
+              if (workspaces.isEmpty) ...[
+                _WorkspaceCard(
+                  title: 'Tijarat / Trader',
+                  subtitle: 'Kharid, farokht, stock aur hisaab',
+                  icon: Icons.storefront,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MunshiHome(workspace: 'Trader'),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              _WorkspaceCard(
-                title: 'Zaraat / Farmer',
-                subtitle: 'Zameen, fasal, pani aur kharcha',
-                icon: Icons.agriculture,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const MunshiHome(workspace: 'Farmer'),
+                const SizedBox(height: 16),
+                _WorkspaceCard(
+                  title: 'Zaraat / Farmer',
+                  subtitle: 'Zameen, fasal, pani aur kharcha',
+                  icon: Icons.agriculture,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MunshiHome(workspace: 'Farmer'),
+                    ),
                   ),
                 ),
-              ),
+              ] else ...[
+                for (final workspace in workspaces)
+                  Builder(
+                    builder: (context) {
+                      final name = workspace['name'] as String? ?? 'Workspace';
+                      final type =
+                          workspace['workspace_type'] as String? ?? 'mixed';
+                      final role = workspace['role'] as String? ?? 'member';
+                      final displayType = switch (type) {
+                        'farmer' => 'Farmer',
+                        'trader' => 'Trader',
+                        _ => 'Mixed',
+                      };
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _WorkspaceCard(
+                          title: name,
+                          subtitle: '$displayType · $role',
+                          icon: type == 'trader'
+                              ? Icons.storefront
+                              : Icons.agriculture,
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => MunshiHome(
+                                workspace: displayType,
+                                workspaceName: name,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
               const Spacer(),
               const Text(
                 'Ibtidai preview: login, cloud sync aur permanent ledger abhi tayyar nahi.',
@@ -143,17 +187,40 @@ class _WorkspaceCard extends StatelessWidget {
 }
 
 class MunshiHome extends StatelessWidget {
-  const MunshiHome({super.key, required this.workspace});
+  const MunshiHome({
+    super.key,
+    required this.workspace,
+    this.workspaceName,
+  });
 
   final String workspace;
+  final String? workspaceName;
 
   @override
   Widget build(BuildContext context) {
+    final traderActions = [
+      'Nayi kharid',
+      'Nayi farokht',
+      'Payment',
+      'Stock dekhein',
+      'Khata',
+    ];
+    final farmerActions = [
+      'Naya khet',
+      'Fasal diary',
+      'Pani / Aabpashi',
+      'Kharcha',
+      'Paidawar',
+    ];
     final actions = workspace == 'Trader'
-        ? ['Nayi kharid', 'Nayi farokht', 'Payment', 'Stock dekhein', 'Khata']
-        : ['Naya khet', 'Fasal diary', 'Pani / Aabpashi', 'Kharcha', 'Paidawar'];
+        ? traderActions
+        : workspace == 'Mixed'
+            ? [...traderActions, ...farmerActions]
+            : farmerActions;
     return Scaffold(
-      appBar: AppBar(title: Text('$workspace — Digital Munshi')),
+      appBar: AppBar(
+        title: Text(workspaceName ?? '$workspace — Digital Munshi'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
