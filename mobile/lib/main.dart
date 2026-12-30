@@ -68,7 +68,7 @@ class WorkspacePage extends StatelessWidget {
               const Text('Apna kaam asaan alfaaz mein record karein.',
                   style: TextStyle(fontSize: 18)),
               const SizedBox(height: 28),
-              if (workspaces.isEmpty) ...[
+              if (workspaces.isEmpty && onLogout == null) ...[
                 _WorkspaceCard(
                   title: 'Tijarat / Trader',
                   subtitle: 'Kharid, farokht, stock aur hisaab',
@@ -91,6 +91,11 @@ class WorkspacePage extends StatelessWidget {
                       builder: (_) => const MunshiHome(workspace: 'Farmer'),
                     ),
                   ),
+                ),
+              ] else if (workspaces.isEmpty) ...[
+                const Text(
+                  'Is account ke liye koi active workspace nahi mila. Dobara login karein ya administrator se rabta karein.',
+                  textAlign: TextAlign.center,
                 ),
               ] else ...[
                 for (final workspace in workspaces)
@@ -129,7 +134,7 @@ class WorkspacePage extends StatelessWidget {
               ],
               const Spacer(),
               const Text(
-                'Ibtidai preview: login, cloud sync aur permanent ledger abhi tayyar nahi.',
+                'Preview mode: cloud sync aur permanent ledger abhi tayyar nahi.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.black54, fontSize: 13),
               ),
