@@ -18,6 +18,9 @@ class FakeResult:
     def fetchone(self):
         return self.row
 
+    def fetchall(self):
+        return self.row
+
 
 class FakeConnection(AbstractContextManager):
     def __init__(self, rows):
@@ -91,6 +94,15 @@ def test_current_user_requires_valid_session(monkeypatch):
     assert response.json()["user"]["needs_workspace_setup"] is True
     assert response.json()["workspaces"] == []
     assert connection.calls[0][1][0] != "session-secret"
+
+
+def test_current_user_rejects_invalid_session(monkeypatch):
+    connection = FakeConnection([None, []])
+    monkeypatch.setattr(api, "connect_database", lambda: connection)
+    response = TestClient(api.app).get(
+        "/auth/me", headers={"Authorization": "Bearer invalid-session"}
+    )
+    assert response.status_code == 401
 
 
 def test_current_user_rejects_missing_bearer():
