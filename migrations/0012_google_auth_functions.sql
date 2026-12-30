@@ -64,8 +64,12 @@ BEGIN
     RETURN QUERY
     SELECT v_user_id, lower(trim(p_email)), v_is_new,
            NOT EXISTS (
-               SELECT 1 FROM public.workspace_members wm
-                WHERE wm.user_id = v_user_id AND wm.status = 'active'
+               SELECT 1
+                 FROM public.workspace_members wm
+                 JOIN public.workspaces w ON w.id = wm.workspace_id
+                WHERE wm.user_id = v_user_id
+                  AND wm.status = 'active'
+                  AND w.deleted_at IS NULL
            );
 END;
 $$;
@@ -142,8 +146,12 @@ BEGIN
 
     PERFORM pg_advisory_xact_lock(hashtextextended('workspace-setup:' || v_user_id::text, 0));
     IF EXISTS (
-        SELECT 1 FROM public.workspace_members
-         WHERE user_id = v_user_id AND status = 'active'
+        SELECT 1
+          FROM public.workspace_members wm
+          JOIN public.workspaces w ON w.id = wm.workspace_id
+         WHERE wm.user_id = v_user_id
+           AND wm.status = 'active'
+           AND w.deleted_at IS NULL
     ) THEN
         RAISE EXCEPTION 'workspace setup already completed'
             USING ERRCODE = '23505';
