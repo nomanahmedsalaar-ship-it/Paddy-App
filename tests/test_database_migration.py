@@ -85,6 +85,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "GRANT SELECT, INSERT, UPDATE, DELETE "
             "ON ALL TABLES IN SCHEMA public TO paddy_app_test"
         )
+        conn.execute("REVOKE ALL ON auth_sessions FROM paddy_app_test")
         conn.execute(
             "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private "
             "TO paddy_app_test"
