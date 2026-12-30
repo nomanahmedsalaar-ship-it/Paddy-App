@@ -69,8 +69,6 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(function_search_path_migration, prepare=False)
         conn.execute(financial_immutability_migration, prepare=False)
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
-        conn.execute(financial_correction_migration, prepare=False)
-        conn.execute(journal_reversal_migration, prepare=False)
         conn.execute(auth_sessions_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
@@ -185,6 +183,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         # Apply the expand migration only after legacy data exists.
         conn.execute(financial_correction_migration, prepare=False)
         conn.execute(journal_reversal_migration, prepare=False)
+        # Session migration already ran before the application role was created.
         conn.execute(
             "GRANT SELECT, INSERT ON payment_allocation_events TO paddy_app_test"
         )
