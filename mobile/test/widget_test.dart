@@ -1,17 +1,17 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
-import 'package:paddy_app/main.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:paddy_app/auth_flow.dart';
+import 'package:paddy_app/main.dart';
 
 void main() {
-  testWidgets('shows trader and farmer workspaces', (tester) async {
+  testWidgets('shows trader and farmer preview workspaces', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
     expect(find.text('Zaraat / Farmer'), findsOneWidget);
   });
 
   testWidgets('opens purchase entry from trader workspace', (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
@@ -22,17 +22,14 @@ void main() {
 
   testWidgets('calculates purchase total and asks for confirmation',
       (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-        find.byType(TextFormField).at(0),
-        'Ali');
-    await tester.enterText(
-        find.byType(TextFormField).at(1), 'IRRI-6');
+    await tester.enterText(find.byType(TextFormField).at(0), 'Ali');
+    await tester.enterText(find.byType(TextFormField).at(1), 'IRRI-6');
     await tester.enterText(find.byKey(const ValueKey('quantity')), '10');
     await tester.enterText(find.byKey(const ValueKey('rate')), '2500');
     await tester.pump();
@@ -48,7 +45,7 @@ void main() {
 
   testWidgets('does not open confirmation for missing supplier',
       (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Nayi kharid'));
@@ -59,25 +56,20 @@ void main() {
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
     expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
   });
-}
-
 
   testWidgets('login screen offers Google sign up and server address',
       (tester) async {
     final auth = PaddyAuthService();
     addTearDown(auth.dispose);
     await tester.pumpWidget(
-      MaterialApp(
-        home: LoginPage(auth: auth, onSignedIn: (_) {}),
-      ),
+      MaterialApp(home: LoginPage(auth: auth, onSignedIn: (_) {})),
     );
     expect(find.text('Paddy App'), findsOneWidget);
     expect(find.text('Google se Sign Up / Login'), findsOneWidget);
     expect(find.text('Paddy server address'), findsOneWidget);
   });
 
-  testWidgets('first login asks user to create farmer trader or mixed workspace',
-      (tester) async {
+  testWidgets('first login asks user to create a workspace', (tester) async {
     final auth = PaddyAuthService();
     addTearDown(auth.dispose);
     await tester.pumpWidget(
@@ -98,7 +90,6 @@ void main() {
     expect(find.text('Farmer / Kisan'), findsOneWidget);
     expect(find.text('Trader / Aarthi'), findsOneWidget);
   });
-
 
   testWidgets('signed-in user sees only their server-provided workspace',
       (tester) async {
@@ -122,3 +113,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mera Khet'), findsOneWidget);
   });
+}
