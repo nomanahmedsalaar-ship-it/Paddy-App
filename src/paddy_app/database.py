@@ -10,11 +10,15 @@ import os
 import psycopg
 
 
-def check_database() -> None:
-    """Raise when DATABASE_URL is missing or PostgreSQL cannot be reached."""
+def connect_database() -> psycopg.Connection:
+    """Open a short-lived connection using the private backend DB credential."""
     database_url = os.environ.get("DATABASE_URL")
     if not database_url:
         raise RuntimeError("DATABASE_URL is not configured")
+    return psycopg.connect(database_url, connect_timeout=5)
 
-    with psycopg.connect(database_url, connect_timeout=3) as connection:
+
+def check_database() -> None:
+    """Raise when DATABASE_URL is missing or PostgreSQL cannot be reached."""
+    with connect_database() as connection:
         connection.execute("SELECT 1").fetchone()
