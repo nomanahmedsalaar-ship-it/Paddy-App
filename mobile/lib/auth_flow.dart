@@ -14,11 +14,13 @@ class PaddyAuthSession {
     required this.token,
     required this.apiBaseUrl,
     required this.needsWorkspaceSetup,
+    this.workspaces = const [],
   });
 
   final String token;
   final String apiBaseUrl;
   final bool needsWorkspaceSetup;
+  final List<Map<String, dynamic>> workspaces;
 }
 
 class PaddyAuthService {
@@ -78,6 +80,14 @@ class PaddyAuthService {
     return body;
   }
 
+  List<Map<String, dynamic>> _workspacesFrom(dynamic value) {
+    if (value is! List) return const [];
+    return value
+        .whereType<Map<String, dynamic>>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
   Future<PaddyAuthSession> signIn(String apiUrl) async {
     final baseUrl = _normalizeApiUrl(apiUrl);
     await _googleInitialization;
@@ -106,6 +116,7 @@ class PaddyAuthService {
     }
 
     final needsSetup = user['needs_workspace_setup'] == true;
+    final workspaces = _workspacesFrom(body['workspaces']);
     await _storage.write(key: _tokenKey, value: token);
     await _storage.write(key: _apiUrlKey, value: baseUrl);
     await _storage.write(
@@ -116,6 +127,7 @@ class PaddyAuthService {
       token: token,
       apiBaseUrl: baseUrl,
       needsWorkspaceSetup: needsSetup,
+      workspaces: workspaces,
     );
   }
 
@@ -134,17 +146,26 @@ class PaddyAuthService {
       await clearLocalSession();
       return null;
     }
-    _decodeResponse(response);
-    final needsSetup =
-        await _storage.read(key: _workspaceSetupKey) == 'true';
+    final body = _decodeResponse(response);
+    final user = body['user'];
+    if (user is! Map<String, dynamic>) {
+      throw Exception('Server ka account response durust nahi.');
+    }
+    final needsSetup = user['needs_workspace_setup'] == true;
+    final workspaces = _workspacesFrom(body['workspaces']);
+    await _storage.write(
+      key: _workspaceSetupKey,
+      value: needsSetup.toString(),
+    );
     return PaddyAuthSession(
       token: token,
       apiBaseUrl: apiUrl,
       needsWorkspaceSetup: needsSetup,
+      workspaces: workspaces,
     );
   }
 
-  Future<void> createWorkspace({
+  Future<List<Map<String, dynamic>>> createWorkspace({
     required PaddyAuthSession session,
     required String name,
     required String type,
@@ -159,8 +180,9 @@ class PaddyAuthService {
           body: jsonEncode({'name': name.trim(), 'workspace_type': type}),
         )
         .timeout(const Duration(seconds: 20));
-    _decodeResponse(response);
+    final body = _decodeResponse(response);
     await _storage.write(key: _workspaceSetupKey, value: 'false');
+    return _workspacesFrom(body['workspaces']);
   }
 
   Future<void> signOut(PaddyAuthSession session) async {
@@ -202,8 +224,11 @@ class PaddyAuthService {
 class AuthGate extends StatefulWidget {
   const AuthGate({required this.homeBuilder, super.key});
 
-  final Widget Function(BuildContext context, Future<void> Function() onLogout)
-      homeBuilder;
+  final Widget Function(
+    BuildContext context,
+    Future<void> Function() onLogout,
+    List<Map<String, dynamic>> workspaces,
+  ) homeBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -247,7 +272,7 @@ class _AuthGateState extends State<AuthGate> {
     setState(() => _session = session);
   }
 
-  void _workspaceCreated() {
+  void _workspaceCreated(List<Map<String, dynamic>> workspaces) {
     final session = _session;
     if (session == null) return;
     setState(() {
@@ -255,6 +280,7 @@ class _AuthGateState extends State<AuthGate> {
         token: session.token,
         apiBaseUrl: session.apiBaseUrl,
         needsWorkspaceSetup: false,
+        workspaces: workspaces,
       );
     });
   }
@@ -331,7 +357,7 @@ class _AuthGateState extends State<AuthGate> {
         onSignOut: _signOut,
       );
     }
-    return widget.homeBuilder(context, _signOut);
+    return widget.homeBuilder(context, _signOut, session.workspaces);
   }
 }
 
@@ -478,7 +504,7 @@ class WorkspaceSetupPage extends StatefulWidget {
 
   final PaddyAuthService auth;
   final PaddyAuthSession session;
-  final VoidCallback onComplete;
+  final ValueChanged<List<Map<String, dynamic>>> onComplete;
   final VoidCallback onSignOut;
 
   @override
@@ -507,12 +533,13 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
       _error = null;
     });
     try {
-      await widget.auth.createWorkspace(
+      final workspaces = await widget.auth.createWorkspace(
         session: widget.session,
         name: _nameController.text,
         type: _type,
       );
-      widget.onComplete();
+      if (!mounted) return;
+      widget.onComplete(workspaces);
     } on Object catch (error) {
       if (mounted) {
         setState(() {
