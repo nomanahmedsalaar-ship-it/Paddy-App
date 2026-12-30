@@ -108,6 +108,13 @@ def google_login(payload: GoogleLoginRequest) -> dict[str, object]:
                     expires_at,
                 ),
             ).fetchone()
+            workspace_rows = conn.execute(
+                """
+                SELECT workspace_id, name, workspace_type, role
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (_token_digest(raw_session),),
+            ).fetchall()
     except psycopg.Error as exc:
         raise _auth_database_error(exc) from exc
     except RuntimeError as exc:
@@ -125,6 +132,15 @@ def google_login(payload: GoogleLoginRequest) -> dict[str, object]:
             "is_new": row[2],
             "needs_workspace_setup": row[3],
         },
+        "workspaces": [
+            {
+                "id": str(item[0]),
+                "name": item[1],
+                "workspace_type": item[2],
+                "role": item[3],
+            }
+            for item in workspace_rows
+        ],
     }
 
 
@@ -139,13 +155,36 @@ def current_user(authorization: str | None = Header(default=None)) -> dict[str, 
                 "FROM app_private.auth_session_user(%s)",
                 (_token_digest(token),),
             ).fetchone()
+            workspace_rows = conn.execute(
+                """
+                SELECT workspace_id, name, workspace_type, role
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (_token_digest(token),),
+            ).fetchall()
     except (psycopg.Error, RuntimeError) as exc:
         raise HTTPException(
             status_code=503, detail="Authentication service unavailable"
         ) from exc
     if row is None:
         raise HTTPException(status_code=401, detail="Session is invalid or expired")
-    return {"user": {"id": str(row[0]), "email": row[1], "status": row[2]}}
+    return {
+        "user": {
+            "id": str(row[0]),
+            "email": row[1],
+            "status": row[2],
+            "needs_workspace_setup": not workspace_rows,
+        },
+        "workspaces": [
+            {
+                "id": str(item[0]),
+                "name": item[1],
+                "workspace_type": item[2],
+                "role": item[3],
+            }
+            for item in workspace_rows
+        ],
+    }
 
 
 @app.post("/auth/workspace", tags=["authentication"])
@@ -161,13 +200,32 @@ def create_workspace(
                 "SELECT app_private.auth_create_workspace(%s, %s, %s)",
                 (_token_digest(token), payload.name, payload.workspace_type),
             ).fetchone()[0]
+            workspace_rows = conn.execute(
+                """
+                SELECT workspace_id, name, workspace_type, role
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (_token_digest(token),),
+            ).fetchall()
     except psycopg.Error as exc:
         raise _auth_database_error(exc) from exc
     except RuntimeError as exc:
         raise HTTPException(
             status_code=503, detail="Authentication service unavailable"
         ) from exc
-    return {"workspace_id": str(workspace_id), "status": "created"}
+    return {
+        "workspace_id": str(workspace_id),
+        "status": "created",
+        "workspaces": [
+            {
+                "id": str(item[0]),
+                "name": item[1],
+                "workspace_type": item[2],
+                "role": item[3],
+            }
+            for item in workspace_rows
+        ],
+    }
 
 
 @app.post("/auth/logout", status_code=204, tags=["authentication"])
