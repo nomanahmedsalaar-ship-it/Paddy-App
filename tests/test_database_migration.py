@@ -62,6 +62,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     google_auth_migration = (
         MIGRATION.parent / "0012_google_auth_functions.sql"
     ).read_text(encoding="utf-8")
+    workspace_list_migration = (
+        MIGRATION.parent / "0013_auth_list_workspaces.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -74,6 +77,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
         conn.execute(auth_sessions_migration, prepare=False)
         conn.execute(google_auth_migration, prepare=False)
+        conn.execute(workspace_list_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -101,6 +105,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         )
         conn.execute(
             "GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_list_workspaces(TEXT) TO paddy_app_test"
         )
 
         assert conn.execute(
@@ -175,6 +182,15 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT owner_user_id, workspace_type FROM workspaces WHERE id = %s",
                 (workspace_id,),
             ).fetchone() == (first_login[0], "farmer")
+            assert conn.execute(
+                """
+                SELECT workspace_id, name, workspace_type, role
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (google_hash_1,),
+            ).fetchall() == [
+                (workspace_id, "My Farm", "farmer", "owner")
+            ]
             with (
                 pytest.raises(psycopg.errors.UniqueViolation),
                 conn.transaction(),
