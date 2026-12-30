@@ -167,4 +167,15 @@ The current implementation adds:
 - Do not grant these functions to `PUBLIC`. Provision grants explicitly for the deployed backend role.
 - Authentication endpoints must be served over HTTPS and protected by edge/application rate limits before public deployment.
 
+Example deployment grants (replace `paddy_api` with the private backend database role):
+
+```sql
+GRANT USAGE ON SCHEMA app_private TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_login_google(TEXT, TEXT, TEXT, TIMESTAMPTZ) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_session_user(TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_logout(TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_api;
+REVOKE ALL ON TABLE public.auth_sessions FROM paddy_api;
+```
+
 These endpoints are a backend milestone, not a release-ready login experience: the mobile Google sign-in UI, secure on-device token storage, invitation acceptance, session renewal, and full role-aware business API authorization still need implementation and security testing.
