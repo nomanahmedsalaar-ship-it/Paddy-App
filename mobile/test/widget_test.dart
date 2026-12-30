@@ -118,4 +118,3 @@ void main() {
     expect(find.text('Mera Khet'), findsOneWidget);
   });
 }
-Formatted 3 files (2 changed) in 0.04 seconds.
