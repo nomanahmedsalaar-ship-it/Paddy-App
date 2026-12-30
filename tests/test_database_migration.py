@@ -59,6 +59,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     auth_sessions_migration = (
         MIGRATION.parent / "0011_auth_sessions.sql"
     ).read_text(encoding="utf-8")
+    google_auth_migration = (
+        MIGRATION.parent / "0012_google_auth_functions.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -70,6 +73,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(financial_immutability_migration, prepare=False)
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
         conn.execute(auth_sessions_migration, prepare=False)
+        conn.execute(google_auth_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -88,6 +92,75 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private "
             "TO paddy_app_test"
         )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_login_google(TEXT, TEXT, TEXT, TIMESTAMPTZ) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_session_user(TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_logout(TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_app_test"
+        )
+
+        # Google identity provisioning is keyed by stable provider subject,
+        # never by email. A second login reuses the same local user.
+        google_hash_1, google_hash_2 = "b" * 64, "c" * 64
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            first_login = conn.execute(
+                """
+                SELECT user_id, email, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("google-subject-A", "owner@example.com", google_hash_1),
+            ).fetchone()
+            assert first_login[1:] == ("owner@example.com", True, True)
+            second_login = conn.execute(
+                """
+                SELECT user_id, email, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("google-subject-A", "changed@example.com", google_hash_2),
+            ).fetchone()
+            assert second_login == (
+                first_login[0], "changed@example.com", False, True
+            )
+            assert conn.execute(
+                "SELECT count(*) FROM users WHERE id = %s",
+                (first_login[0],),
+            ).fetchone() == (1,)
+            assert conn.execute(
+                "SELECT count(*) FROM auth_sessions WHERE user_id = %s",
+                (first_login[0],),
+            ).fetchone() == (2,)
+            assert conn.execute(
+                "SELECT app_private.auth_session_user(%s)",
+                (google_hash_1,),
+            ).fetchone()[0] is not None
+            workspace_id = conn.execute(
+                """
+                SELECT app_private.auth_create_workspace(%s, %s, %s)
+                """,
+                (google_hash_1, "My Farm", "farmer"),
+            ).fetchone()[0]
+            assert conn.execute(
+                "SELECT owner_user_id, workspace_type FROM workspaces WHERE id = %s",
+                (workspace_id,),
+            ).fetchone() == (first_login[0], "farmer")
+            assert conn.execute(
+                "SELECT app_private.auth_logout(%s)", (google_hash_1,)
+            ).fetchone() == (True,)
+            assert conn.execute(
+                "SELECT app_private.auth_session_user(%s)",
+                (google_hash_1,),
+            ).fetchone() == (None,)
 
         user_a, user_b = uuid4(), uuid4()
         workspace_a, workspace_b = uuid4(), uuid4()
