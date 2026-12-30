@@ -20,8 +20,9 @@ void main() {
     expect(find.text('Supplier / Bechnay walay ka naam'), findsOneWidget);
   });
 
-  testWidgets('calculates purchase total and asks for confirmation',
-      (tester) async {
+  testWidgets('calculates purchase total and asks for confirmation', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
@@ -43,8 +44,9 @@ void main() {
     expect(find.text('Haan, tasdeeq'), findsOneWidget);
   });
 
-  testWidgets('does not open confirmation for missing supplier',
-      (tester) async {
+  testWidgets('does not open confirmation for missing supplier', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
     await tester.pumpAndSettle();
@@ -57,8 +59,9 @@ void main() {
     expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
   });
 
-  testWidgets('login screen offers Google sign up and server address',
-      (tester) async {
+  testWidgets('login screen offers Google sign up and server address', (
+    tester,
+  ) async {
     final auth = PaddyAuthService();
     addTearDown(auth.dispose);
     await tester.pumpWidget(
@@ -91,8 +94,9 @@ void main() {
     expect(find.text('Trader / Aarthi'), findsOneWidget);
   });
 
-  testWidgets('signed-in user sees only their server-provided workspace',
-      (tester) async {
+  testWidgets('signed-in user sees only their server-provided workspace', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: WorkspacePage(
@@ -114,3 +118,4 @@ void main() {
     expect(find.text('Mera Khet'), findsOneWidget);
   });
 }
+Formatted 3 files (2 changed) in 0.04 seconds.
