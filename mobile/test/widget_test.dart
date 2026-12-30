@@ -4,6 +4,15 @@ import 'package:paddy_app/auth_flow.dart';
 import 'package:paddy_app/main.dart';
 
 void main() {
+  test('rejects insecure non-local server URLs', () async {
+    final auth = PaddyAuthService();
+    addTearDown(auth.dispose);
+    await expectLater(
+      auth.signIn('http://public.example'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   testWidgets('shows trader and farmer preview workspaces', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
