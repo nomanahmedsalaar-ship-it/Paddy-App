@@ -38,7 +38,7 @@ class FakeConnection(AbstractContextManager):
 def test_google_login_issues_opaque_token_and_persists_only_digest(monkeypatch):
     user_id = uuid4()
     connection = FakeConnection(
-        [(user_id, "farmer@example.com", True, True)]
+        [(user_id, "farmer@example.com", True, True), []]
     )
     monkeypatch.setattr(
         api, "verify_google_id_token",
@@ -59,6 +59,7 @@ def test_google_login_issues_opaque_token_and_persists_only_digest(monkeypatch):
         "is_new": True,
         "needs_workspace_setup": True,
     }
+    assert body["workspaces"] == []
     assert len(body["access_token"]) >= 40
     query, params = connection.calls[0]
     assert "auth_login_google" in query
@@ -80,13 +81,15 @@ def test_google_login_rejects_unverified_identity(monkeypatch):
 
 
 def test_current_user_requires_valid_session(monkeypatch):
-    connection = FakeConnection([(uuid4(), "owner@example.com", "active")])
+    connection = FakeConnection([(uuid4(), "owner@example.com", "active"), []])
     monkeypatch.setattr(api, "connect_database", lambda: connection)
     response = TestClient(api.app).get(
         "/auth/me", headers={"Authorization": "Bearer session-secret"}
     )
     assert response.status_code == 200
     assert response.json()["user"]["status"] == "active"
+    assert response.json()["user"]["needs_workspace_setup"] is True
+    assert response.json()["workspaces"] == []
     assert connection.calls[0][1][0] != "session-secret"
 
 
@@ -97,7 +100,8 @@ def test_current_user_rejects_missing_bearer():
 
 def test_workspace_setup_uses_session_digest(monkeypatch):
     workspace_id = uuid4()
-    connection = FakeConnection([(workspace_id,)])
+    workspace = (workspace_id, "My Farm", "farmer", "owner")
+    connection = FakeConnection([(workspace_id,), [workspace]])
     monkeypatch.setattr(api, "connect_database", lambda: connection)
     response = TestClient(api.app).post(
         "/auth/workspace",
@@ -108,6 +112,14 @@ def test_workspace_setup_uses_session_digest(monkeypatch):
     assert response.json() == {
         "workspace_id": str(workspace_id),
         "status": "created",
+        "workspaces": [
+            {
+                "id": str(workspace_id),
+                "name": "My Farm",
+                "workspace_type": "farmer",
+                "role": "owner",
+            }
+        ],
     }
     assert connection.calls[0][1][1:] == ("My Farm", "farmer")
     assert connection.calls[0][1][0] != "session-secret"
