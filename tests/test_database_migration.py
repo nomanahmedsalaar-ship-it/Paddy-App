@@ -102,6 +102,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_app_test"
         )
 
+        assert conn.execute(
+            "SELECT has_table_privilege('paddy_app_test', 'public.auth_sessions', 'SELECT')"
+        ).fetchone() == (False,)
+
         # Google identity provisioning is keyed by stable provider subject,
         # never by email. A second login reuses the same local user.
         google_hash_1, google_hash_2 = "b" * 64, "c" * 64
