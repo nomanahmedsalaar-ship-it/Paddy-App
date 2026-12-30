@@ -25,8 +25,6 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
-      - name: Print widget-test formatter output
-        run: dart format --output=show test/widget_test.dart
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
