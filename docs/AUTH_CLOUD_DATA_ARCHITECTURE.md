@@ -106,7 +106,7 @@ If a user's email address changes, the stable Google subject preserves identity.
 
 - HTTPS for all network traffic.
 - Backend-only Google token validation; never trust a client-supplied email without validating the token.
-- Secure, revocable application sessions; short-lived access tokens and safe refresh handling.
+- Secure, revocable opaque application sessions with bounded expiry. If refresh tokens are introduced later, rotate them and detect reuse.
 - Passwords are not part of Google sign-in and Paddy App must never ask for a Google password.
 - Encrypt sensitive data at rest; keep secrets in a server-side secret manager/environment, never in the mobile/web bundle or repository.
 - Apply rate limits to authentication, invitations, exports, and sync endpoints.
@@ -155,7 +155,7 @@ The current implementation adds:
 - `GET /auth/me`: resolves the account only from the bearer session.
 - `POST /auth/workspace`: creates the first farmer, trader, or mixed workspace for the authenticated account and assigns its owner membership.
 - `POST /auth/logout`: revokes the current session only.
-- `auth_sessions`: stores SHA-256 token digests, expiry, last-use and revocation timestamps; raw bearer tokens are never persisted.
+- `auth_sessions`: stores SHA-256 token digests, a 30-day expiry, last-use and revocation timestamps; raw bearer tokens are never persisted.
 - Restricted `SECURITY DEFINER` functions in `app_private` perform the narrowly scoped identity/session operations needed before a user RLS context exists. They do not accept a client-supplied user ID.
 
 ### Database deployment requirements
