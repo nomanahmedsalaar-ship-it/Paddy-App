@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:paddy_app/main.dart';
+import 'package:paddy_app/auth_flow.dart';
 
 void main() {
   testWidgets('shows trader and farmer workspaces', (tester) async {
@@ -59,3 +60,41 @@ void main() {
     expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
   });
 }
+
+
+  testWidgets('login screen offers Google sign up and server address',
+      (tester) async {
+    final auth = PaddyAuthService();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoginPage(auth: auth, onSignedIn: (_) {}),
+      ),
+    );
+    expect(find.text('Paddy App'), findsOneWidget);
+    expect(find.text('Google se Sign Up / Login'), findsOneWidget);
+    expect(find.text('Paddy server address'), findsOneWidget);
+  });
+
+  testWidgets('first login asks user to create farmer trader or mixed workspace',
+      (tester) async {
+    final auth = PaddyAuthService();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: WorkspaceSetupPage(
+          auth: auth,
+          session: const PaddyAuthSession(
+            token: 'test-session',
+            apiBaseUrl: 'https://paddy.example',
+            needsWorkspaceSetup: true,
+          ),
+          onComplete: () {},
+          onSignOut: () {},
+        ),
+      ),
+    );
+    expect(find.text('Aap ka kaam kis qisam ka hai?'), findsOneWidget);
+    expect(find.text('Farmer / Kisan'), findsOneWidget);
+    expect(find.text('Trader / Aarthi'), findsOneWidget);
+  });
