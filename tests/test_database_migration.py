@@ -86,9 +86,6 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "ON ALL TABLES IN SCHEMA public TO paddy_app_test"
         )
         conn.execute(
-            "GRANT SELECT, INSERT, UPDATE ON auth_sessions TO paddy_app_test"
-        )
-        conn.execute(
             "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private "
             "TO paddy_app_test"
         )
@@ -141,9 +138,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 (first_login[0],),
             ).fetchone() == (1,)
             assert conn.execute(
-                "SELECT count(*) FROM auth_sessions WHERE user_id = %s",
-                (first_login[0],),
-            ).fetchone() == (2,)
+                "SELECT user_id FROM app_private.auth_session_user(%s)",
+                (google_hash_2,),
+            ).fetchone() == (first_login[0],)
             assert conn.execute(
                 "SELECT app_private.auth_session_user(%s)",
                 (google_hash_1,),
