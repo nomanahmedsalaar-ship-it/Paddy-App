@@ -236,7 +236,7 @@ class MunshiHome extends StatelessWidget {
                 itemBuilder: (context, index) => SizedBox(
                   height: 68,
                   child: OutlinedButton(
-                    onPressed: workspace == 'Trader' && index == 0
+                    onPressed: workspace != 'Farmer' && index == 0
                         ? () => Navigator.push(
                               context,
                               MaterialPageRoute(
