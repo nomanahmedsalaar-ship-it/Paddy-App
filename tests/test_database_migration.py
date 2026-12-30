@@ -199,6 +199,18 @@ def test_initial_migration_and_workspace_isolation() -> None:
                     "SELECT app_private.auth_create_workspace(%s, %s, %s)",
                     (google_hash_1, "Second Farm", "farmer"),
                 )
+            workspace_b = conn.execute(
+                "SELECT app_private.auth_create_workspace(%s, %s, %s)",
+                ("d" * 64, "Other Farm", "farmer"),
+            ).fetchone()[0]
+            assert conn.execute(
+                "SELECT workspace_id FROM app_private.auth_list_workspaces(%s)",
+                (google_hash_1,),
+            ).fetchall() == [(workspace_id,)]
+            assert conn.execute(
+                "SELECT workspace_id FROM app_private.auth_list_workspaces(%s)",
+                ("d" * 64,),
+            ).fetchall() == [(workspace_b,)]
             assert conn.execute(
                 "SELECT app_private.auth_logout(%s)", (google_hash_1,)
             ).fetchone() == (True,)
