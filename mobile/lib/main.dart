@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'auth_flow.dart';
+
 void main() => runApp(const PaddyApp());
 
 class PaddyApp extends StatelessWidget {
@@ -15,18 +17,33 @@ class PaddyApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF7F8F5),
       ),
-      home: const WorkspacePage(),
+      home: AuthGate(
+        homeBuilder: (context, onLogout) => WorkspacePage(onLogout: onLogout),
+      ),
     );
   }
 }
 
 class WorkspacePage extends StatelessWidget {
-  const WorkspacePage({super.key});
+  const WorkspacePage({this.onLogout, super.key});
+
+  final Future<void> Function()? onLogout;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Paddy App'), centerTitle: false),
+      appBar: AppBar(
+        title: const Text('Paddy App'),
+        centerTitle: false,
+        actions: [
+          if (onLogout != null)
+            IconButton(
+              tooltip: 'Logout',
+              onPressed: onLogout,
+              icon: const Icon(Icons.logout),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
