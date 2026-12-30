@@ -6,8 +6,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
-import 'main.dart';
-
 const _googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
 const _defaultApiBaseUrl = String.fromEnvironment('PADDY_API_BASE_URL');
 
@@ -202,7 +200,10 @@ class PaddyAuthService {
 }
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+  const AuthGate({required this.homeBuilder, super.key});
+
+  final Widget Function(BuildContext context, Future<void> Function() onLogout)
+      homeBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -330,7 +331,7 @@ class _AuthGateState extends State<AuthGate> {
         onSignOut: _signOut,
       );
     }
-    return WorkspacePage(onLogout: _signOut);
+    return widget.homeBuilder(context, _signOut);
   }
 }
 
