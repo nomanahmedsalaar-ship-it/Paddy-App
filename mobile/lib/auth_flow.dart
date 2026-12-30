@@ -580,7 +580,7 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _type,
+              initialValue: _type,
               decoration: const InputDecoration(
                 labelText: 'Workspace ki qisam',
                 border: OutlineInputBorder(),
