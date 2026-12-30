@@ -663,22 +663,24 @@ def test_initial_migration_and_workspace_isolation() -> None:
 
         def concurrent_service_retry() -> None:
             try:
-                with psycopg.connect(database_url) as service_conn:
-                    with service_conn.transaction():
-                        service_conn.execute("SET LOCAL ROLE paddy_app_test")
-                        service_barrier.wait(timeout=10)
-                        result = record_payment_allocation_event(
-                            service_conn,
-                            workspace_id=workspace_a,
-                            actor_user_id=user_a,
-                            payment_id=event_payment_id,
-                            trade_document_id=event_document_id,
-                            amount=5,
-                            client_mutation_id=concurrent_mutation_id,
-                            reason="Concurrent retry integration test",
-                        )
+                with (
+                    psycopg.connect(database_url) as service_conn,
+                    service_conn.transaction(),
+                ):
+                    service_conn.execute("SET LOCAL ROLE paddy_app_test")
+                    service_barrier.wait(timeout=10)
+                    result = record_payment_allocation_event(
+                        service_conn,
+                        workspace_id=workspace_a,
+                        actor_user_id=user_a,
+                        payment_id=event_payment_id,
+                        trade_document_id=event_document_id,
+                        amount=5,
+                        client_mutation_id=concurrent_mutation_id,
+                        reason="Concurrent retry integration test",
+                    )
                 value: tuple[object, bool] | str = (result.id, result.replayed)
-            except Exception as exc:  # surfaced below as an assertion failure
+            except (psycopg.Error, threading.BrokenBarrierError, TimeoutError) as exc:
                 value = f"{type(exc).__name__}: {exc}"
             with service_results_lock:
                 service_results.append(value)
