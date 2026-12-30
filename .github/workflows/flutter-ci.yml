@@ -1,5 +1,9 @@
 name: Flutter CI
 
+concurrency:
+  group: flutter-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: ["main", "feat/google-authenticated-sessions"]
