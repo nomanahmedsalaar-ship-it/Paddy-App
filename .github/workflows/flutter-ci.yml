@@ -25,6 +25,8 @@ jobs:
           cache: true
       - name: Resolve packages
         run: flutter pub get
+      - name: Print formatter output for review
+        run: dart format --output=show lib/auth_flow.dart lib/main.dart test/widget_test.dart
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
