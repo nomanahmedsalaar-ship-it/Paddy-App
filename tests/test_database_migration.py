@@ -132,6 +132,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
             assert second_login == (
                 first_login[0], "changed@example.com", False, True
             )
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(first_login[0]),),
+            )
             assert conn.execute(
                 "SELECT count(*) FROM users WHERE id = %s",
                 (first_login[0],),
@@ -150,6 +154,10 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 """,
                 (google_hash_1, "My Farm", "farmer"),
             ).fetchone()[0]
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_id),),
+            )
             assert conn.execute(
                 "SELECT owner_user_id, workspace_type FROM workspaces WHERE id = %s",
                 (workspace_id,),
