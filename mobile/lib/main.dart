@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import 'auth_flow.dart';
 
-void main() => runApp(const PaddyApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const PaddyApp());
+}
 
 class PaddyApp extends StatelessWidget {
   const PaddyApp({super.key});
