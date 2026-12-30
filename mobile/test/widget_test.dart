@@ -98,3 +98,27 @@ void main() {
     expect(find.text('Farmer / Kisan'), findsOneWidget);
     expect(find.text('Trader / Aarthi'), findsOneWidget);
   });
+
+
+  testWidgets('signed-in user sees only their server-provided workspace',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: WorkspacePage(
+          workspaces: [
+            {
+              'id': 'farm-1',
+              'name': 'Mera Khet',
+              'workspace_type': 'farmer',
+              'role': 'owner',
+            },
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Mera Khet'), findsOneWidget);
+    expect(find.text('Tijarat / Trader'), findsNothing);
+    await tester.tap(find.text('Mera Khet'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mera Khet'), findsOneWidget);
+  });
