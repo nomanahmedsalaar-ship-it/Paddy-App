@@ -129,6 +129,17 @@ def test_initial_migration_and_workspace_isolation() -> None:
             assert second_login == (
                 first_login[0], "changed@example.com", False, True
             )
+            same_email_new_google_account = conn.execute(
+                """
+                SELECT user_id, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("different-google-subject", "changed@example.com", "d" * 64),
+            ).fetchone()
+            assert same_email_new_google_account[0] != first_login[0]
+            assert same_email_new_google_account[1:] == (True, True)
             conn.execute(
                 "SELECT set_config('app.current_user_id', %s, true)",
                 (str(first_login[0]),),
@@ -159,12 +170,32 @@ def test_initial_migration_and_workspace_isolation() -> None:
                 "SELECT owner_user_id, workspace_type FROM workspaces WHERE id = %s",
                 (workspace_id,),
             ).fetchone() == (first_login[0], "farmer")
+            with (
+                pytest.raises(psycopg.errors.UniqueViolation),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    "SELECT app_private.auth_create_workspace(%s, %s, %s)",
+                    (google_hash_1, "Second Farm", "farmer"),
+                )
             assert conn.execute(
                 "SELECT app_private.auth_logout(%s)", (google_hash_1,)
             ).fetchone() == (True,)
             assert conn.execute(
                 "SELECT app_private.auth_session_user(%s)",
                 (google_hash_1,),
+            ).fetchone() is None
+
+        # A disabled account cannot continue using an otherwise live session.
+        conn.execute(
+            "UPDATE users SET status = 'disabled' WHERE id = %s",
+            (first_login[0],),
+        )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            assert conn.execute(
+                "SELECT user_id FROM app_private.auth_session_user(%s)",
+                (google_hash_2,),
             ).fetchone() is None
 
         user_a, user_b = uuid4(), uuid4()
