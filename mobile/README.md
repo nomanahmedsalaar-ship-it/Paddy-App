@@ -34,7 +34,7 @@ flutter run \
   --dart-define=PADDY_API_BASE_URL=https://your-paddy-api.example
 ```
 
-The app requires HTTPS for non-local servers. Plain HTTP is accepted only for localhost and the Android emulator's `10.0.2.2` development bridge. The backend must have migrations `0011` and `0012` applied and the private runtime-role grants documented in `docs/AUTH_CLOUD_DATA_ARCHITECTURE.md`.
+The app requires HTTPS for non-local servers. Plain HTTP is accepted only for localhost and the Android emulator's `10.0.2.2` development bridge. The backend must have migrations `0011`, `0012`, and `0013` applied and the private runtime-role grants documented in `docs/AUTH_CLOUD_DATA_ARCHITECTURE.md`.
 
 ## Checks
 
