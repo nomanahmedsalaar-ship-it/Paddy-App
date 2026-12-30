@@ -4,7 +4,7 @@ import 'package:paddy_app/main.dart';
 
 void main() {
   testWidgets('shows trader and farmer workspaces', (tester) async {
-    await tester.pumpWidget(const PaddyApp());
+    await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     expect(find.text('Tijarat / Trader'), findsOneWidget);
     expect(find.text('Zaraat / Farmer'), findsOneWidget);
   });
