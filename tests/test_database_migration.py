@@ -168,7 +168,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
             assert conn.execute(
                 "SELECT app_private.auth_session_user(%s)",
                 (google_hash_1,),
-            ).fetchone() == (None,)
+            ).fetchone() is None
 
         user_a, user_b = uuid4(), uuid4()
         workspace_a, workspace_b = uuid4(), uuid4()
