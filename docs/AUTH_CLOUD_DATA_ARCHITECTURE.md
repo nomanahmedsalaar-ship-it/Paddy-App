@@ -179,4 +179,4 @@ GRANT EXECUTE ON FUNCTION app_private.auth_list_workspaces(TEXT) TO paddy_api;
 REVOKE ALL ON TABLE public.auth_sessions FROM paddy_api;
 ```
 
-These endpoints are a backend milestone, not a release-ready login experience: the mobile Google sign-in UI, secure on-device token storage, invitation acceptance, session renewal, and full role-aware business API authorization still need implementation and security testing.
+The Flutter app now includes the Google sign-in screen, secure on-device session storage, session restoration, logout, first-workspace setup, and server-scoped workspace listing. This is still not release-ready: Google OAuth project credentials and Android signing configuration must be supplied, invitation acceptance and session renewal are not implemented, and full role-aware business API authorization still needs implementation and security testing.
