@@ -56,6 +56,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
     journal_reversal_migration = (
         MIGRATION.parent / "0010_journal_reversal_validation.sql"
     ).read_text(encoding="utf-8")
+    auth_sessions_migration = (
+        MIGRATION.parent / "0011_auth_sessions.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -66,6 +69,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(function_search_path_migration, prepare=False)
         conn.execute(financial_immutability_migration, prepare=False)
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
+        conn.execute(financial_correction_migration, prepare=False)
+        conn.execute(journal_reversal_migration, prepare=False)
+        conn.execute(auth_sessions_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -76,6 +82,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(
             "GRANT SELECT, INSERT, UPDATE, DELETE "
             "ON ALL TABLES IN SCHEMA public TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT SELECT, INSERT, UPDATE ON auth_sessions TO paddy_app_test"
         )
         conn.execute(
             "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private "
@@ -90,6 +99,28 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "INSERT INTO users (id, display_name) VALUES (%s, %s), (%s, %s)",
             (user_a, "User A", user_b, "User B"),
         )
+
+        # Sessions store only a one-way digest and support explicit revocation.
+        session_id, token_digest = uuid4(), "a" * 64
+        conn.execute(
+            """
+            INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+            VALUES (%s, %s, %s, now() + interval '1 day')
+            """,
+            (session_id, user_a, token_digest),
+        )
+        assert conn.execute(
+            "SELECT user_id, token_hash, revoked_at FROM auth_sessions WHERE id = %s",
+            (session_id,),
+        ).fetchone() == (user_a, token_digest, None)
+        conn.execute(
+            "UPDATE auth_sessions SET revoked_at = now() WHERE id = %s",
+            (session_id,),
+        )
+        assert conn.execute(
+            "SELECT revoked_at IS NOT NULL FROM auth_sessions WHERE id = %s",
+            (session_id,),
+        ).fetchone() == (True,)
         conn.execute(
             """
             INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
