@@ -41,7 +41,7 @@ BEGIN
      FOR UPDATE OF u;
 
     IF v_user_id IS NULL THEN
-        INSERT INTO public.users DEFAULT VALUES RETURNING id INTO v_user_id;
+        INSERT INTO public.users (last_login_at) VALUES (now()) RETURNING id INTO v_user_id;
         INSERT INTO public.auth_identities
             (user_id, provider, provider_subject, email, email_verified)
         VALUES (v_user_id, 'google', p_subject, lower(trim(p_email)), TRUE);
