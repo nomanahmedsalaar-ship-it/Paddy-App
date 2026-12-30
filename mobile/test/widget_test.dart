@@ -89,7 +89,7 @@ void main() {
             apiBaseUrl: 'https://paddy.example',
             needsWorkspaceSetup: true,
           ),
-          onComplete: () {},
+          onComplete: (_) {},
           onSignOut: () {},
         ),
       ),
