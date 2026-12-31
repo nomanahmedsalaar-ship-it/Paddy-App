@@ -137,6 +137,15 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Privacy: AI draft ke liye aapki boli hui / likhi hui entry configured AI provider ko bheji jayegi. Sirf tab use karein jab workspace admin ne provider enable kiya ho.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ),
               for (final message in _messages)
                 Align(
                   alignment: message['role'] == 'user' ? Alignment.centerRight : Alignment.centerLeft,
