@@ -201,7 +201,7 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 6,
+      version: 7,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -209,6 +209,7 @@ class PaddyLocalStore {
         await _createFarmTables(db);
         await _createFarmActivityTable(db);
         await _createFarmSaleTable(db);
+        await _createFarmSalePaymentTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -227,6 +228,16 @@ class PaddyLocalStore {
         }
         if (oldVersion < 5) await _createFarmActivityTable(db);
         if (oldVersion < 6) await _createFarmSaleTable(db);
+        if (oldVersion < 7) {
+          await _createFarmSalePaymentTable(db);
+          await db.execute('''
+            INSERT INTO farm_crop_sale_payments
+              (id, workspace_id, crop_sale_id, buyer, amount_paisa, paid_at, sync_status)
+            SELECT id || '-initial-payment', workspace_id, id, buyer, paid_paisa,
+              sold_at, 'pending'
+            FROM farm_crop_sales WHERE paid_paisa > 0
+          ''');
+        }
       },
     );
     return _database!;
@@ -349,6 +360,24 @@ class PaddyLocalStore {
     );
   }
 
+  Future<void> _createFarmSalePaymentTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_crop_sale_payments (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        crop_sale_id TEXT NOT NULL REFERENCES farm_crop_sales(id),
+        buyer TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+        paid_at TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (sync_status IN ('pending', 'synced', 'failed'))
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_crop_sale_payments_sale ON farm_crop_sale_payments(workspace_id, crop_sale_id, paid_at DESC)',
+    );
+  }
+
   Future<void> _createFarmTables(Database db) async {
     await db.execute('''
       CREATE TABLE farm_plots (
@@ -444,6 +473,78 @@ class PaddyLocalStore {
         'sync_status': 'pending',
       }, conflictAlgorithm: ConflictAlgorithm.abort);
     });
+  }
+
+  Future<void> receiveFarmCropSalePayment({
+    required String id,
+    required String workspaceId,
+    required String cropSaleId,
+    required double amount,
+    required DateTime paidAt,
+  }) async {
+    if (!amount.isFinite || amount <= 0) {
+      throw ArgumentError('Wasooli zero se zyada honi chahiye.');
+    }
+    final paisa = (amount * 100).round();
+    if (paisa <= 0) throw ArgumentError('Wasooli raqam durust nahi.');
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'farm_crop_sales',
+        columns: ['buyer', 'total_paisa', 'paid_paisa'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSaleId, workspaceId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw StateError('Fasal sale ka record nahi mila.');
+      final row = rows.single;
+      final total = (row['total_paisa']! as num).toInt();
+      final paid = (row['paid_paisa']! as num).toInt();
+      if (paisa > total - paid) {
+        throw StateError('Wasooli baqi raqam se zyada nahi ho sakti.');
+      }
+      await txn.insert('farm_crop_sale_payments', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'crop_sale_id': cropSaleId,
+        'buyer': row['buyer'],
+        'amount_paisa': paisa,
+        'paid_at': paidAt.toUtc().toIso8601String(),
+        'sync_status': 'pending',
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+      await txn.update(
+        'farm_crop_sales',
+        {'paid_paisa': paid + paisa},
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSaleId, workspaceId],
+      );
+    });
+  }
+
+  Future<List<Map<String, Object?>>> farmCropSalePaymentHistory(
+    String workspaceId,
+    String cropSaleId,
+  ) async {
+    final db = await database;
+    return db.query(
+      'farm_crop_sale_payments',
+      where: 'workspace_id = ? AND crop_sale_id = ?',
+      whereArgs: [workspaceId, cropSaleId],
+      orderBy: 'paid_at DESC',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> farmCropReceivables(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT s.id AS sale_id, s.buyer, s.quantity, s.unit, s.total_paisa,
+        s.paid_paisa, s.total_paisa - s.paid_paisa AS due_paisa,
+        s.sold_at, c.crop, c.plot_name, c.season
+      FROM farm_crop_sales s
+      JOIN crop_seasons c ON c.id = s.crop_season_id
+      WHERE s.workspace_id = ? AND s.total_paisa > s.paid_paisa
+      ORDER BY s.sold_at ASC
+    ''', [workspaceId]);
   }
 
   Future<List<Map<String, Object?>>> farmCropSales(String workspaceId) async {
