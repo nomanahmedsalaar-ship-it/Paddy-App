@@ -4,6 +4,7 @@ import 'auth_flow.dart';
 import 'local_store.dart';
 import 'farm_activity.dart';
 import 'farm_sales.dart';
+import 'farm_inventory.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -303,6 +304,12 @@ class _FarmerDashboardPageState extends State<FarmerDashboardPage> {
             ),
             icon: const Icon(Icons.water_drop_outlined),
             label: const Text('Aabpashi, khaad/spray aur katai record karein'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _openEntry(FarmInventoryPage(workspaceId: widget.workspaceId)),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Beej, khaad aur spray ka stock manage karein'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
