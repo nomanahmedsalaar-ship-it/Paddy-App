@@ -472,6 +472,17 @@ class PaddyLocalStore {
         'sold_at': soldAt.toUtc().toIso8601String(),
         'sync_status': 'pending',
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+      if (paidPaisa > 0) {
+        await txn.insert('farm_crop_sale_payments', {
+          'id': id + '-initial-payment',
+          'workspace_id': workspaceId,
+          'crop_sale_id': id,
+          'buyer': buyer.trim(),
+          'amount_paisa': paidPaisa,
+          'paid_at': soldAt.toUtc().toIso8601String(),
+          'sync_status': 'pending',
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
+      }
     });
   }
 
