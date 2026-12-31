@@ -1,7 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
@@ -26,8 +26,7 @@ class LocalMunshiAi {
 
   Future<bool> get isModelInstalled async {
     final file = File(await modelPath);
-    if (!await file.exists()) return false;
-    return await file.length() >= minimumModelBytes;
+    return _isValidModel(file);
   }
 
   Future<void> load() async {
