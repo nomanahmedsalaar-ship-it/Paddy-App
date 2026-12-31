@@ -37,6 +37,62 @@ class PaddyPurchase {
   );
 }
 
+class PaddySale {
+  const PaddySale({
+    required this.id,
+    required this.workspaceId,
+    required this.customer,
+    required this.variety,
+    required this.quantity,
+    required this.unit,
+    required this.rate,
+    required this.total,
+    required this.paidPaisa,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String workspaceId;
+  final String customer;
+  final String variety;
+  final double quantity;
+  final String unit;
+  final double rate;
+  final double total;
+  final int paidPaisa;
+  final DateTime createdAt;
+
+  double get paid => paidPaisa / 100;
+  double get balance => total - paid;
+
+  factory PaddySale.fromMap(Map<String, Object?> map) => PaddySale(
+    id: map['id']! as String,
+    workspaceId: map['workspace_id']! as String,
+    customer: map['customer']! as String,
+    variety: map['variety']! as String,
+    quantity: (map['quantity']! as num).toDouble(),
+    unit: map['unit']! as String,
+    rate: (map['rate_paisa']! as num).toInt() / 100,
+    total: (map['total_paisa']! as num).toInt() / 100,
+    paidPaisa: (map['paid_paisa']! as num).toInt(),
+    createdAt: DateTime.parse(map['created_at']! as String),
+  );
+}
+
+class PaddyStock {
+  const PaddyStock({
+    required this.variety,
+    required this.unit,
+    required this.purchased,
+    required this.sold,
+  });
+  final String variety;
+  final String unit;
+  final double purchased;
+  final double sold;
+  double get available => purchased - sold;
+}
+
 class PaddyLocalStore {
   PaddyLocalStore._();
 
@@ -49,7 +105,7 @@ class PaddyLocalStore {
     final root = await getDatabasesPath();
     final db = await openDatabase(
       p.join(root, 'paddy_app.db'),
-      version: 1,
+      version: 2,
       onCreate: (database, version) async {
         await database.execute('''
           CREATE TABLE purchases (
