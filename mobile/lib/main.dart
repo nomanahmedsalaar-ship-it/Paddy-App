@@ -6,6 +6,7 @@ import 'farm_activity.dart';
 import 'farm_sales.dart';
 import 'farm_inventory.dart';
 import 'farm_tasks.dart';
+import 'farm_yield.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -317,6 +318,14 @@ class _FarmerDashboardPageState extends State<FarmerDashboardPage> {
             onPressed: () => _openEntry(FarmInventoryPage(workspaceId: widget.workspaceId)),
             icon: const Icon(Icons.inventory_2_outlined),
             label: const Text('Beej, khaad aur spray ka stock manage karein'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _crops.isEmpty ? null : () => _openEntry(
+              FarmYieldPage(workspaceId: widget.workspaceId),
+            ),
+            icon: const Icon(Icons.scale_outlined),
+            label: const Text('Paidawar aur per-acre hisaab'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
