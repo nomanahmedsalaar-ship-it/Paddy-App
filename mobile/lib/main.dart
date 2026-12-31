@@ -8,6 +8,7 @@ import 'farm_inventory.dart';
 import 'farm_tasks.dart';
 import 'farm_yield.dart';
 import 'voice_input.dart';
+import 'entry_draft_chat.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1577,6 +1578,22 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
     }
   }
 
+  Future<void> _openDraftChat() async {
+    final draft = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'sale')),
+    );
+    if (draft == null || !mounted) return;
+    setState(() {
+      _customer.text = draft['party'] ?? _customer.text;
+      _variety.text = draft['variety'] ?? _variety.text;
+      _quantity.text = draft['quantity'] ?? _quantity.text;
+      _rate.text = draft['rate'] ?? _rate.text;
+      _paid.text = draft['paid'] ?? _paid.text;
+      _unit = draft['unit'] ?? _unit;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Nayi paddy farokht')),
@@ -1587,7 +1604,13 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
         children: [
           const Text('Customer ko paddy farokht',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _openDraftChat,
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Aik jumlay mein bol kar draft banayein'),
+          ),
+          const SizedBox(height: 12),
           TextFormField(
             controller: _customer,
             decoration: const InputDecoration(
@@ -1901,6 +1924,21 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
     }
   }
 
+  Future<void> _openDraftChat() async {
+    final draft = await Navigator.push<Map<String, String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'purchase')),
+    );
+    if (draft == null || !mounted) return;
+    setState(() {
+      _supplier.text = draft['party'] ?? _supplier.text;
+      _variety.text = draft['variety'] ?? _variety.text;
+      _quantity.text = draft['quantity'] ?? _quantity.text;
+      _rate.text = draft['rate'] ?? _rate.text;
+      _unit = draft['unit'] ?? _unit;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Nayi paddy kharid')),
@@ -1911,7 +1949,13 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
         children: [
           const Text('Kharid ki tafseel',
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _openDraftChat,
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Aik jumlay mein bol kar draft banayein'),
+          ),
+          const SizedBox(height: 12),
           TextFormField(
             controller: _supplier,
             decoration: const InputDecoration(
