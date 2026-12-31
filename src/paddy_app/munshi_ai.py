@@ -3,8 +3,6 @@
 Provider credentials are read only from the private API process environment.
 The model can propose draft fields and ask a question; it cannot save records.
 """
-from __future__ import annotations
-
 import json
 import os
 
