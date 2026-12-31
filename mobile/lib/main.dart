@@ -510,7 +510,7 @@ class _PlotEntryPageState extends State<PlotEntryPage> {
         children: [
           TextFormField(
             controller: _name,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Khet ka naam / number',
               border: OutlineInputBorder(),
             ),
@@ -521,7 +521,7 @@ class _PlotEntryPageState extends State<PlotEntryPage> {
           TextFormField(
             controller: _area,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Zameen ka area',
               border: OutlineInputBorder(),
             ),
@@ -535,7 +535,7 @@ class _PlotEntryPageState extends State<PlotEntryPage> {
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _unit,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Area unit',
               border: OutlineInputBorder(),
             ),
@@ -550,7 +550,7 @@ class _PlotEntryPageState extends State<PlotEntryPage> {
           const SizedBox(height: 14),
           TextFormField(
             controller: _location,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Gaon / ilaqa (optional)',
               border: OutlineInputBorder(),
             ),
@@ -641,7 +641,7 @@ class _CropEntryPageState extends State<CropEntryPage> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: _plotId,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Khet',
                   border: OutlineInputBorder(),
                 ),
@@ -654,7 +654,7 @@ class _CropEntryPageState extends State<CropEntryPage> {
               const SizedBox(height: 14),
               TextFormField(
                 controller: _crop,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Fasal ka naam (misal: Paddy)',
                   border: OutlineInputBorder(),
                 ),
@@ -665,7 +665,7 @@ class _CropEntryPageState extends State<CropEntryPage> {
               const SizedBox(height: 14),
               TextFormField(
                 controller: _variety,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Variety (optional)',
                   border: OutlineInputBorder(),
                 ),
@@ -673,7 +673,7 @@ class _CropEntryPageState extends State<CropEntryPage> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _season,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Season',
                   border: OutlineInputBorder(),
                 ),
@@ -706,7 +706,7 @@ class _CropEntryPageState extends State<CropEntryPage> {
               TextFormField(
                 controller: _notes,
                 maxLines: 3,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Notes (optional)',
                   border: OutlineInputBorder(),
                 ),
@@ -814,7 +814,7 @@ class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: _plotId,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Khet',
                   border: OutlineInputBorder(),
                 ),
@@ -830,7 +830,7 @@ class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _cropId,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Fasal (optional)',
                   border: OutlineInputBorder(),
                 ),
@@ -850,7 +850,7 @@ class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 initialValue: _category,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Kharchay ki qisam',
                   border: OutlineInputBorder(),
                 ),
@@ -886,7 +886,7 @@ class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Raqam (Rs)',
                   border: OutlineInputBorder(),
                 ),
@@ -901,7 +901,7 @@ class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
               TextFormField(
                 controller: _description,
                 maxLines: 2,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Tafseel (optional)',
                   border: OutlineInputBorder(),
                 ),
@@ -1830,7 +1830,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
     final draft = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => const EntryDraftChatPage(
+        builder: (_) => EntryDraftChatPage(
           entryType: 'sale',
           workspaceId: widget.workspaceId,
         ),
@@ -1868,7 +1868,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _customer,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Customer ka naam',
               border: OutlineInputBorder(),
               suffixIcon: VoiceInputButton(controller: _customer),
@@ -1879,7 +1879,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
           const SizedBox(height: 14),
           TextFormField(
             controller: _variety,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Wohi variety naam jo kharid mein hai',
               border: OutlineInputBorder(),
               suffixIcon: VoiceInputButton(controller: _variety),
@@ -1889,7 +1889,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _unit,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Unit',
               border: OutlineInputBorder(),
             ),
@@ -1930,7 +1930,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
           TextFormField(
             controller: _paid,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Abhi kitni payment mili? (Rs)',
               border: OutlineInputBorder(),
               suffixIcon: VoiceInputButton(controller: _paid),
@@ -2226,7 +2226,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
     final draft = await Navigator.push<Map<String, String>>(
       context,
       MaterialPageRoute(
-        builder: (_) => const EntryDraftChatPage(
+        builder: (_) => EntryDraftChatPage(
           entryType: 'purchase',
           workspaceId: widget.workspaceId,
         ),
@@ -2263,7 +2263,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
           const SizedBox(height: 12),
           TextFormField(
             controller: _supplier,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Supplier / Bechnay walay ka naam',
               border: OutlineInputBorder(),
               suffixIcon: VoiceInputButton(controller: _supplier),
@@ -2274,7 +2274,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
           const SizedBox(height: 14),
           TextFormField(
             controller: _variety,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Paddy variety / Qisam',
               border: OutlineInputBorder(),
               suffixIcon: VoiceInputButton(controller: _variety),
@@ -2284,7 +2284,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _unit,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Wazan ki unit',
               border: OutlineInputBorder(),
             ),
