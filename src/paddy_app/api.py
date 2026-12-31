@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from paddy_app import __version__
 from paddy_app.auth import InvalidGoogleToken, verify_google_id_token
 from paddy_app.database import check_database, connect_database
+from paddy_app.munshi_ai import DraftAIUnavailable, converse as ai_converse
 
 SESSION_LIFETIME = timedelta(days=30)
 
@@ -30,6 +31,17 @@ class GoogleLoginRequest(BaseModel):
 class WorkspaceSetupRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     workspace_type: Literal["farmer", "trader", "mixed"]
+
+
+class DraftMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class EntryDraftRequest(BaseModel):
+    entry_type: Literal["purchase", "sale"]
+    workspace_id: str = Field(min_length=1, max_length=64)
+    messages: list[DraftMessage] = Field(min_length=1, max_length=16)
 
 
 def _bearer_token(authorization: str | None) -> str:
@@ -244,4 +256,50 @@ def logout(authorization: str | None = Header(default=None)) -> None:
     except (psycopg.Error, RuntimeError) as exc:
         raise HTTPException(
             status_code=503, detail="Authentication service unavailable"
+        ) from exc
+
+
+
+@app.post("/munshi/entry-draft", tags=["munshi"])
+def munshi_entry_draft(
+    payload: EntryDraftRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, object]:
+    """Continue an AI-assisted draft; this endpoint never writes financial records."""
+    token = _bearer_token(authorization)
+    digest = _token_digest(token)
+    try:
+        with connect_database() as conn:
+            user = conn.execute(
+                "SELECT user_id FROM app_private.auth_session_user(%s)",
+                (digest,),
+            ).fetchone()
+            memberships = conn.execute(
+                """
+                SELECT workspace_id
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (digest,),
+            ).fetchall()
+    except (psycopg.Error, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503, detail="Authentication service unavailable"
+        ) from exc
+    if user is None:
+        raise HTTPException(status_code=401, detail="Session is invalid or expired")
+    if not any(str(row[0]) == payload.workspace_id for row in memberships):
+        raise HTTPException(status_code=403, detail="Workspace access denied")
+
+    conversation = [
+        {"role": message.role, "content": message.content}
+        for message in payload.messages
+    ]
+    if conversation[-1]["role"] != "user":
+        raise HTTPException(status_code=422, detail="Last message must be from user")
+    try:
+        return ai_converse(payload.entry_type, conversation)
+    except DraftAIUnavailable as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Munshi AI abhi configured ya available nahi hai.",
         ) from exc
