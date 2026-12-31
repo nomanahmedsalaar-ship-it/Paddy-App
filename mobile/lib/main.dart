@@ -152,6 +152,9 @@ class MunshiHome extends StatefulWidget {
 class _MunshiHomeState extends State<MunshiHome> {
   List<PaddyPurchase> _entries = [];
   double _total = 0;
+  double _salesTotal = 0;
+  double _receivables = 0;
+  List<PaddyStock> _stock = [];
   bool _loading = true;
 
   @override
@@ -164,12 +167,37 @@ class _MunshiHomeState extends State<MunshiHome> {
     final store = PaddyLocalStore.instance;
     final entries = await store.purchasesForWorkspace(widget.workspaceId);
     final total = await store.totalPurchases(widget.workspaceId);
+    final sales = await store.totalSales(widget.workspaceId);
+    final receivables = await store.totalReceivables(widget.workspaceId);
+    final stock = await store.stockForWorkspace(widget.workspaceId);
     if (!mounted) return;
     setState(() {
       _entries = entries;
       _total = total;
+      _salesTotal = sales;
+      _receivables = receivables;
+      _stock = stock;
       _loading = false;
     });
+  }
+
+  Future<void> _addSale() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SaleEntryPage(workspaceId: widget.workspaceId),
+      ),
+    );
+    if (saved == true) await _load();
+  }
+
+  void _openStock() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StockPage(workspaceId: widget.workspaceId),
+      ),
+    );
   }
 
   Future<void> _addPurchase() async {
@@ -214,6 +242,41 @@ class _MunshiHomeState extends State<MunshiHome> {
             ]),
             const SizedBox(height: 20),
             if (trader) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      label: 'Farokht',
+                      value: _loading ? '...' : 'Rs ' + _salesTotal.toStringAsFixed(0),
+                      icon: Icons.point_of_sale,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MetricCard(
+                      label: 'Customer udhaar',
+                      value: _loading ? '...' : 'Rs ' + _receivables.toStringAsFixed(0),
+                      icon: Icons.account_balance_wallet_outlined,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: _openStock,
+                icon: const Icon(Icons.inventory_2_outlined),
+                label: const Text('Maujooda stock dekhein'),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _addSale,
+                icon: const Icon(Icons.point_of_sale),
+                label: const Padding(
+                  padding: EdgeInsets.all(13),
+                  child: Text('Nayi paddy farokht'),
+                ),
+              ),
+              const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _addPurchase,
                 icon: const Icon(Icons.add),
@@ -293,6 +356,310 @@ class _MunshiHomeState extends State<MunshiHome> {
       ),
     );
   }
+}
+
+class StockPage extends StatefulWidget {
+  const StockPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<StockPage> createState() => _StockPageState();
+}
+
+class _StockPageState extends State<StockPage> {
+  late Future<List<PaddyStock>> _stock;
+  @override
+  void initState() {
+    super.initState();
+    _stock = PaddyLocalStore.instance.stockForWorkspace(widget.workspaceId);
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Maujooda paddy stock')),
+    body: FutureBuilder<List<PaddyStock>>(
+      future: _stock,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Stock load nahi ho saka.'));
+        }
+        final rows = snapshot.data ?? const <PaddyStock>[];
+        if (rows.isEmpty) {
+          return const Center(child: Text('Abhi stock ka koi record nahi.'));
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final item in rows)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.grass)),
+                  title: Text(item.variety),
+                  subtitle: Text(
+                    'Kharid: ${item.purchased} ${item.unit} · '
+                    'Farokht: ${item.sold} ${item.unit}',
+                  ),
+                  isThreeLine: true,
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Text('Baqi'),
+                      Text(
+                        '${item.available} ${item.unit}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: item.available < 0 ? Colors.red : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class SaleEntryPage extends StatefulWidget {
+  const SaleEntryPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<SaleEntryPage> createState() => _SaleEntryPageState();
+}
+
+class _SaleEntryPageState extends State<SaleEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _customer = TextEditingController();
+  final _variety = TextEditingController();
+  final _quantity = TextEditingController();
+  final _rate = TextEditingController();
+  final _paid = TextEditingController(text: '0');
+  String _unit = 'Maund';
+  bool _saving = false;
+  String? _error;
+
+  double? get _total {
+    final q = double.tryParse(_quantity.text.trim());
+    final r = double.tryParse(_rate.text.trim());
+    if (q == null || r == null || !q.isFinite || !r.isFinite || q <= 0 || r < 0) {
+      return null;
+    }
+    return (q * r * 100).round() / 100;
+  }
+
+  @override
+  void dispose() {
+    _customer.dispose();
+    _variety.dispose();
+    _quantity.dispose();
+    _rate.dispose();
+    _paid.dispose();
+    super.dispose();
+  }
+
+  String? _required(String? value) =>
+      value == null || value.trim().isEmpty ? 'Yeh maloomat zaroori hai' : null;
+
+  String? _positive(String? value) {
+    final n = double.tryParse(value?.trim() ?? '');
+    return n == null || !n.isFinite || n <= 0 ? 'Sahi quantity likhein' : null;
+  }
+
+  String? _nonNegative(String? value) {
+    final n = double.tryParse(value?.trim() ?? '');
+    return n == null || !n.isFinite || n < 0 ? 'Sahi raqam likhein' : null;
+  }
+
+  String? _paidValidator(String? value) {
+    final n = double.tryParse(value?.trim() ?? '');
+    if (n == null || !n.isFinite || n < 0) return 'Paid raqam sahi likhein';
+    if (_total != null && n > _total!) return 'Paid raqam total se zyada nahi ho sakti';
+    return null;
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final quantity = double.parse(_quantity.text.trim());
+    final rate = double.parse(_rate.text.trim());
+    final total = (quantity * rate * 100).round() / 100;
+    final paid = double.parse(_paid.text.trim());
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Farokht ki tasdeeq'),
+        content: Text(
+          'Customer: ' + _customer.text.trim() + '\n' +
+          'Variety: ' + _variety.text.trim() + '\n' +
+          'Quantity: ' + quantity.toString() + ' ' + _unit + '\n' +
+          'Kul bill: Rs ' + total.toStringAsFixed(2) + '\n' +
+          'Wasool: Rs ' + paid.toStringAsFixed(2) + '\n' +
+          'Baqaya: Rs ' + (total - paid).toStringAsFixed(2) +
+          '\n\nKya yeh entry save karni hai?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Wapas'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save karein'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final id = DateTime.now().microsecondsSinceEpoch.toString() +
+          '-' + Random.secure().nextInt(1 << 32).toString();
+      await PaddyLocalStore.instance.addSale(
+        id: id,
+        workspaceId: widget.workspaceId,
+        customer: _customer.text,
+        variety: _variety.text,
+        quantity: quantity,
+        unit: _unit,
+        rate: rate,
+        total: total,
+        paid: paid,
+        createdAt: DateTime.now(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Nayi paddy farokht')),
+    body: Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Customer ko paddy farokht',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 18),
+          TextFormField(
+            controller: _customer,
+            decoration: const InputDecoration(
+              labelText: 'Customer ka naam',
+              border: OutlineInputBorder(),
+            ),
+            validator: _required,
+            textCapitalization: TextCapitalization.words,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _variety,
+            decoration: const InputDecoration(
+              labelText: 'Wohi variety naam jo kharid mein hai',
+              border: OutlineInputBorder(),
+            ),
+            validator: _required,
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: _unit,
+            decoration: const InputDecoration(
+              labelText: 'Unit',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'Maund', child: Text('Maund')),
+              DropdownMenuItem(value: 'Kg', child: Text('Kilogram (Kg)')),
+              DropdownMenuItem(value: 'Bora', child: Text('Bora / Bag')),
+            ],
+            onChanged: (v) { if (v != null) setState(() => _unit = v); },
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _quantity,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Quantity (' + _unit + ')',
+              border: const OutlineInputBorder(),
+            ),
+            validator: _positive,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _rate,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Rate (Rs per ' + _unit + ')',
+              border: const OutlineInputBorder(),
+            ),
+            validator: _nonNegative,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _paid,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Abhi kitni payment mili? (Rs)',
+              border: OutlineInputBorder(),
+            ),
+            validator: _paidValidator,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Kul bill: Rs ${(_total ?? 0).toStringAsFixed(2)}'),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Customer ka baqaya: Rs ${((_total ?? 0) - (double.tryParse(_paid.text) ?? 0)).toStringAsFixed(2)}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: const TextStyle(color: Colors.red)),
+          ],
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save),
+            label: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Text(_saving ? 'Save ho raha hai...' : 'Farokht save karein'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Stock available na ho to sale save nahi hogi. Quantity aur unit kharid ke record se match honi chahiye.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class PurchaseHistoryPage extends StatefulWidget {
