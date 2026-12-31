@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.error
-import urllib.request
 
 
 SYSTEM_PROMPT = """You are Paddy App's Digital Munshi for paddy traders.
@@ -48,6 +46,9 @@ def _provider_config() -> tuple[str, str, str, str]:
 def _request_json(
     url: str, api_key: str, payload: dict, auth_header: str = "Authorization"
 ) -> dict:
+    import urllib.error
+    import urllib.request
+
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
