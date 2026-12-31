@@ -1581,7 +1581,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
   Future<void> _openDraftChat() async {
     final draft = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'sale')),
+      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'sale', workspaceId: widget.workspaceId)),
     );
     if (draft == null || !mounted) return;
     setState(() {
@@ -1927,7 +1927,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
   Future<void> _openDraftChat() async {
     final draft = await Navigator.push<Map<String, String>>(
       context,
-      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'purchase')),
+      MaterialPageRoute(builder: (_) => const EntryDraftChatPage(entryType: 'purchase', workspaceId: widget.workspaceId)),
     );
     if (draft == null || !mounted) return;
     setState(() {
