@@ -201,7 +201,7 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 8,
+      version: 9,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -211,6 +211,7 @@ class PaddyLocalStore {
         await _createFarmSaleTable(db);
         await _createFarmSalePaymentTable(db);
         await _createFarmInventoryTable(db);
+        await _createFarmTaskTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -240,6 +241,7 @@ class PaddyLocalStore {
           ''');
         }
         if (oldVersion < 8) await _createFarmInventoryTable(db);
+        if (oldVersion < 9) await _createFarmTaskTable(db);
       },
     );
     return _database!;
@@ -326,6 +328,83 @@ class PaddyLocalStore {
         'notes': notes.trim(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
     });
+  }
+
+  Future<void> _createFarmTaskTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_tasks (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        crop_season_id TEXT,
+        title TEXT NOT NULL,
+        task_type TEXT NOT NULL CHECK (task_type IN ('Irrigation', 'Fertilizer', 'Spray', 'Weeding', 'Harvest', 'Other')),
+        due_at TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'cancelled')),
+        created_at TEXT NOT NULL,
+        completed_at TEXT
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_tasks_workspace_due ON farm_tasks(workspace_id, status, due_at)',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> farmTasks(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT t.*, c.crop AS crop_name, p.name AS plot_name
+      FROM farm_tasks t
+      LEFT JOIN crop_seasons c ON c.id = t.crop_season_id AND c.workspace_id = t.workspace_id
+      LEFT JOIN farm_plots p ON p.id = c.plot_id AND p.workspace_id = c.workspace_id
+      WHERE t.workspace_id = ?
+      ORDER BY CASE t.status WHEN 'pending' THEN 0 ELSE 1 END, t.due_at ASC
+    ''', [workspaceId]);
+  }
+
+  Future<void> addFarmTask({
+    required String id,
+    required String workspaceId,
+    required String cropSeasonId,
+    required String title,
+    required String taskType,
+    required DateTime dueAt,
+    required String notes,
+  }) async {
+    if (title.trim().isEmpty ||
+        !['Irrigation', 'Fertilizer', 'Spray', 'Weeding', 'Harvest', 'Other'].contains(taskType)) {
+      throw ArgumentError('Task ki maloomat durust nahi.');
+    }
+    final db = await database;
+    if (cropSeasonId.isNotEmpty) {
+      final crop = await db.query('crop_seasons',
+        columns: ['id'], where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSeasonId, workspaceId], limit: 1);
+      if (crop.isEmpty) throw StateError('Selected fasal nahi mili.');
+    }
+    await db.insert('farm_tasks', {
+      'id': id, 'workspace_id': workspaceId,
+      'crop_season_id': cropSeasonId.isEmpty ? null : cropSeasonId,
+      'title': title.trim(), 'task_type': taskType,
+      'due_at': dueAt.toUtc().toIso8601String(),
+      'notes': notes.trim(), 'status': 'pending',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
+  }
+
+  Future<void> updateFarmTaskStatus({
+    required String workspaceId,
+    required String taskId,
+    required String status,
+  }) async {
+    if (!['pending', 'done', 'cancelled'].contains(status)) {
+      throw ArgumentError('Task status durust nahi.');
+    }
+    final db = await database;
+    await db.update('farm_tasks', {
+      'status': status,
+      'completed_at': status == 'done' ? DateTime.now().toUtc().toIso8601String() : null,
+    }, where: 'id = ? AND workspace_id = ?', whereArgs: [taskId, workspaceId]);
   }
 
   Future<void> _createPurchases(Database db) async {
