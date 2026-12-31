@@ -200,19 +200,39 @@ class PaddyLocalStore {
     required DateTime createdAt,
   }) async {
     final db = await database;
-    await db.insert('sales', {
-      'id': id,
-      'workspace_id': workspaceId,
-      'customer': customer.trim(),
-      'variety': variety.trim(),
-      'quantity': quantity,
-      'unit': unit,
-      'rate_paisa': (rate * 100).round(),
-      'total_paisa': (total * 100).round(),
-      'paid_paisa': (paid * 100).round(),
-      'created_at': createdAt.toUtc().toIso8601String(),
-      'sync_status': 'pending',
-    }, conflictAlgorithm: ConflictAlgorithm.abort);
+    await db.transaction((txn) async {
+      final purchased = await txn.rawQuery(
+        'SELECT COALESCE(SUM(quantity), 0) AS amount FROM purchases '
+        'WHERE workspace_id = ? AND variety = ? AND unit = ?',
+        [workspaceId, variety.trim(), unit],
+      );
+      final sold = await txn.rawQuery(
+        'SELECT COALESCE(SUM(quantity), 0) AS amount FROM sales '
+        'WHERE workspace_id = ? AND variety = ? AND unit = ?',
+        [workspaceId, variety.trim(), unit],
+      );
+      final available =
+          (purchased.single['amount']! as num).toDouble() -
+          (sold.single['amount']! as num).toDouble();
+      if (quantity > available + 0.0000001) {
+        throw StateError(
+          'Stock kam hai. Available: ' + available.toString() + ' ' + unit,
+        );
+      }
+      await txn.insert('sales', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'customer': customer.trim(),
+        'variety': variety.trim(),
+        'quantity': quantity,
+        'unit': unit,
+        'rate_paisa': (rate * 100).round(),
+        'total_paisa': (total * 100).round(),
+        'paid_paisa': (paid * 100).round(),
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'sync_status': 'pending',
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+    });
   }
 
   Future<List<PaddySale>> salesForWorkspace(String workspaceId) async {
