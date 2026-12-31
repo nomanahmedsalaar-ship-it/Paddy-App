@@ -1,96 +1,104 @@
 # Google Sign-In API Contract
 
-**Status:** Design contract for the next backend implementation step. This document does not claim that the endpoint or application sessions are implemented.
+**Status:** Initial implementation exists on `feat/google-authenticated-sessions`. This is not a production-ready authentication release.
 
 ## Goal
 
-Turn the existing Google ID-token verifier into a safe backend sign-in flow without trusting client-supplied identity claims. Google verifies the user's identity; Paddy App owns its user identity, workspace access, and application session.
+Google verifies identity. Paddy App creates its own local identity, issues an opaque application session, and derives workspace access only from active database membership.
 
-## Endpoint
+## Implemented endpoints
 
-### `POST /v1/auth/google`
+### `POST /auth/google`
 
 Request:
 
 ```json
 {
-  "id_token": "<Google-issued ID token>"
+  "credential": "<Google-issued ID token>"
 }
 ```
 
-Rules:
+The backend verifies the Google ID token against the configured client ID, including issuer, audience, expiry, subject, and verified email. The client cannot supply authoritative user IDs, Google subjects, verification flags, or roles.
 
-- Accept only a non-empty string within a documented maximum request size.
-- Verify the token on the backend with the configured Google client ID.
-- Reject invalid signature, issuer, audience, expiry, missing subject, or unverified email.
-- Never accept `user_id`, `google_subject`, `email_verified`, or workspace roles as authoritative request fields.
-- Never log or persist the raw Google ID token.
-
-Successful response (target contract):
+Successful response:
 
 ```json
 {
+  "access_token": "<Paddy App opaque bearer token>",
+  "token_type": "bearer",
+  "expires_at": "<UTC ISO-8601 timestamp>",
   "user": {
     "id": "<Paddy App UUID>",
     "email": "verified@example.com",
-    "display_name": null
+    "is_new": false,
+    "needs_workspace_setup": false
   },
-  "session": {
-    "access_token": "<Paddy App-issued token>",
-    "token_type": "Bearer",
-    "expires_in": 900
-  }
+  "workspaces": [
+    {
+      "id": "<workspace UUID>",
+      "name": "Example",
+      "workspace_type": "farmer",
+      "role": "owner"
+    }
+  ]
 }
 ```
 
-The session token must be issued by Paddy App, not be the Google ID token. Refresh/session rotation and revocation must be specified and implemented before production release. Do not return a placeholder token.
+The current implementation generates a 256-bit random opaque token and stores only its SHA-256 digest. The response is marked `Cache-Control: no-store` and `Pragma: no-cache`. The current configured lifetime is **30 days**.
 
-## Identity resolution
+### `GET /auth/me`
 
-1. Resolve an existing account by the unique pair `(provider='google', provider_subject=<verified sub>)`.
-2. If found, update only mutable profile snapshots such as verified email and last-login timestamp, then issue a Paddy App session.
-3. If not found, create a user and Google identity atomically, then issue a session.
-4. Do not merge accounts by matching email alone. Account linking requires a separate authenticated and verified flow.
-5. Concurrent first sign-ins for the same Google subject must resolve to one identity using database uniqueness and transaction-safe conflict handling.
+Requires `Authorization: Bearer <Paddy App token>`. Returns the authenticated local user and only active workspace memberships.
 
-## Workspace onboarding
+### `POST /auth/workspace`
 
-Google sign-in must not silently grant access to an existing business. After identity resolution:
+Requires an active Paddy App session. Creates the first workspace for that user with type `farmer`, `trader`, or `mixed`. Database locking prevents duplicate first-workspace setup.
 
-- Return only workspaces for which the user has an active membership.
-- If the user has no workspace, return an explicit onboarding state so the client can create a farmer or trader workspace through a separately authorized endpoint.
-- Invitations must be accepted by the invited, authenticated identity; never infer membership from email similarity alone.
-- Workspace role and status are always read from the database.
+### `POST /auth/logout`
 
-## Failure responses
+Requires the current bearer session and revokes that session. Other device sessions are not revoked.
+
+## Identity and workspace rules
+
+1. Identity resolution uses the verified, immutable Google subject, never email matching alone.
+2. First sign-in creates the local user and Google identity in one database transaction.
+3. Repeat sign-in reuses the same local user and updates verified email/last-login metadata.
+4. Workspace data is returned only for active memberships read from the database.
+5. Workspace creation is limited to an authenticated user who has not completed initial workspace setup.
+6. Database access must use a restricted runtime role, not a table owner, superuser, or BYPASSRLS role. The backend connection helper rejects privileged/table-owner roles.
+
+## Current limitations — release blockers
+
+- No refresh-token/session-rotation endpoint. Sessions currently last 30 days and can be revoked only by logout or database-side administrative action.
+- No distributed login rate limiting or abuse throttling is implemented yet.
+- Production database role provisioning and explicit least-privilege function/table grants still need deployment verification. The application role must never use the Supabase admin/postgres credential.
+- Cross-user/workspace isolation needs continued adversarial and end-to-end coverage against the actual deployed role.
+- Android Google Sign-In client configuration (including the correct web client ID and signing fingerprints) must be verified in a real release build.
+- Mobile sign-in and workspace setup are wired to these endpoints, but the complete farmer/trader workflows and offline synchronization are not complete.
+
+## Failure behavior
 
 | HTTP | Meaning |
 |---|---|
-| 400 | Missing, malformed, or oversized request |
-| 401 | Invalid or untrusted Google ID token |
-| 409 | Explicit identity conflict requiring a recovery/linking flow |
-| 503 | Required identity/session service unavailable |
+| 401 | Invalid Google identity, missing/invalid bearer token, or inactive/expired session |
+| 409 | Initial workspace setup already completed |
+| 422 | Invalid request or workspace details |
+| 503 | Google sign-in configuration or authentication/database service unavailable |
 
-Responses must not reveal token-verification internals, database details, secrets, or whether an unrelated account exists for a particular email.
+Responses must not expose token-verification internals, database errors, credentials, or secrets.
 
-## Security and acceptance tests
+## Required acceptance tests before production
 
-- Valid token creates exactly one Paddy App user and Google identity.
-- Repeated sign-in with the same Google subject returns the same user.
-- Concurrent first sign-ins cannot create duplicate users or identities.
-- Matching email with a different Google subject never silently merges accounts.
-- Wrong audience, invalid signature, expired token, invalid issuer, and unverified email are rejected.
-- Missing Google client configuration fails closed and does not create a user.
-- Client-supplied identity or role fields cannot override verified claims or database membership.
-- Raw Google ID tokens never appear in application logs or persistent storage.
-- A signed-in user receives no workspace data without an active membership.
-- Session issuance, expiry, refresh, and revocation are tested before the endpoint is called production-ready.
+- Valid, invalid, expired, wrong-audience, wrong-issuer, and unverified-email Google tokens.
+- Repeated and concurrent first sign-ins for the same Google subject.
+- Same email with a different Google subject never silently merges accounts.
+- Inactive user, expired session, revoked session, and logout behavior.
+- Cross-user and cross-workspace membership isolation.
+- Duplicate/parallel first-workspace creation.
+- Runtime database role rejected if it is superuser, BYPASSRLS, or owner/member of RLS-protected tables.
+- Raw Google ID and Paddy App bearer tokens never appear in logs or persistent storage.
+- Mobile secure-storage restore and logout behavior.
+- Login rate limiting and session lifetime/rotation policy.
+- Android Google Sign-In configuration in a release build.
 
-## Implementation order
-
-1. Define and test the session-token mechanism and its key/configuration lifecycle.
-2. Add transaction-safe Google identity resolution using the existing schema.
-3. Add `POST /v1/auth/google` with strict request validation and sanitized errors.
-4. Add workspace-list/onboarding response using database-derived active memberships.
-5. Add cross-user and cross-workspace isolation tests, including PostgreSQL integration tests.
-6. Update the mobile client only after the backend contract and tests are stable.
+No APK build or release is part of this authentication milestone.
