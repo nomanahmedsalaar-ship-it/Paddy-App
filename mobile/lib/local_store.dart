@@ -102,6 +102,80 @@ class SupplierAccount {
   double get balance => purchases - paid;
 }
 
+class FarmPlot {
+  const FarmPlot({
+    required this.id,
+    required this.workspaceId,
+    required this.name,
+    required this.area,
+    required this.areaUnit,
+    required this.location,
+    required this.createdAt,
+  });
+  final String id, workspaceId, name, areaUnit, location;
+  final double area;
+  final DateTime createdAt;
+  factory FarmPlot.fromMap(Map<String, Object?> row) => FarmPlot(
+    id: row['id']! as String,
+    workspaceId: row['workspace_id']! as String,
+    name: row['name']! as String,
+    area: (row['area']! as num).toDouble(),
+    areaUnit: row['area_unit']! as String,
+    location: row['location']! as String,
+    createdAt: DateTime.parse(row['created_at']! as String),
+  );
+}
+
+class CropSeason {
+  const CropSeason({
+    required this.id,
+    required this.workspaceId,
+    required this.plotId,
+    required this.plotName,
+    required this.crop,
+    required this.variety,
+    required this.season,
+    required this.sowingDate,
+    required this.expectedHarvestDate,
+    required this.status,
+    required this.notes,
+  });
+  final String id, workspaceId, plotId, plotName, crop, variety, season, status, notes;
+  final DateTime sowingDate;
+  final DateTime? expectedHarvestDate;
+  factory CropSeason.fromMap(Map<String, Object?> row) => CropSeason(
+    id: row['id']! as String,
+    workspaceId: row['workspace_id']! as String,
+    plotId: row['plot_id']! as String,
+    plotName: row['plot_name']! as String,
+    crop: row['crop']! as String,
+    variety: row['variety']! as String,
+    season: row['season']! as String,
+    sowingDate: DateTime.parse(row['sowing_date']! as String),
+    expectedHarvestDate: row['expected_harvest_date'] == null
+        ? null : DateTime.parse(row['expected_harvest_date']! as String),
+    status: row['status']! as String,
+    notes: row['notes']! as String,
+  );
+}
+
+class FarmExpense {
+  const FarmExpense({
+    required this.id,
+    required this.workspaceId,
+    required this.plotId,
+    required this.cropSeasonId,
+    required this.category,
+    required this.description,
+    required this.amountPaisa,
+    required this.expenseDate,
+  });
+  final String id, workspaceId, plotId, cropSeasonId, category, description;
+  final int amountPaisa;
+  final DateTime expenseDate;
+  double get amount => amountPaisa / 100;
+}
+
 class PaddyStock {
   const PaddyStock({
     required this.variety,
@@ -124,13 +198,28 @@ class PaddyLocalStore {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'paddy_app.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
+        await _createPaymentTables(db);
+        await _createFarmTables(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
+        if (oldVersion < 3) await _createPaymentTables(db);
+        if (oldVersion < 4) {
+          await _createPaymentTables(db);
+          await _createFarmTables(db);
+          await db.execute('''
+            INSERT INTO sale_payments
+              (id, workspace_id, sale_id, customer, amount_paisa, created_at, sync_status)
+            SELECT id || '-legacy-payment', workspace_id, id, customer,
+              paid_paisa, created_at, 'pending'
+            FROM sales WHERE paid_paisa > 0
+              AND NOT EXISTS (SELECT 1 FROM sale_payments p WHERE p.sale_id = sales.id)
+          ''');
+        }
       },
     );
     return _database!;
@@ -209,6 +298,232 @@ class PaddyLocalStore {
     await db.execute(
       'CREATE INDEX supplier_payments_name ON supplier_payments(workspace_id, supplier, created_at)',
     );
+  }
+
+  Future<void> _createFarmTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_plots (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        area REAL NOT NULL CHECK (area > 0),
+        area_unit TEXT NOT NULL CHECK (area_unit IN ('Acre', 'Hectare')),
+        location TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_plots_workspace ON farm_plots(workspace_id, name)',
+    );
+    await db.execute('''
+      CREATE TABLE crop_seasons (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        plot_id TEXT NOT NULL REFERENCES farm_plots(id),
+        plot_name TEXT NOT NULL,
+        crop TEXT NOT NULL,
+        variety TEXT NOT NULL DEFAULT '',
+        season TEXT NOT NULL,
+        sowing_date TEXT NOT NULL,
+        expected_harvest_date TEXT,
+        status TEXT NOT NULL CHECK (status IN ('planned', 'active', 'harvested')),
+        notes TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX crop_seasons_workspace ON crop_seasons(workspace_id, sowing_date DESC)',
+    );
+    await db.execute('''
+      CREATE TABLE farm_expenses (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        plot_id TEXT NOT NULL REFERENCES farm_plots(id),
+        crop_season_id TEXT REFERENCES crop_seasons(id),
+        category TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+        expense_date TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_expenses_workspace ON farm_expenses(workspace_id, expense_date DESC)',
+    );
+  }
+
+  Future<void> addFarmPlot({
+    required String id,
+    required String workspaceId,
+    required String name,
+    required double area,
+    required String areaUnit,
+    required String location,
+    required DateTime createdAt,
+  }) async {
+    if (name.trim().isEmpty || !area.isFinite || area <= 0) {
+      throw ArgumentError('Khet ka naam aur sahi area zaroori hai.');
+    }
+    final db = await database;
+    await db.insert('farm_plots', {
+      'id': id,
+      'workspace_id': workspaceId,
+      'name': name.trim(),
+      'area': area,
+      'area_unit': areaUnit,
+      'location': location.trim(),
+      'created_at': createdAt.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
+  }
+
+  Future<List<FarmPlot>> farmPlots(String workspaceId) async {
+    final db = await database;
+    final rows = await db.query(
+      'farm_plots',
+      where: 'workspace_id = ?',
+      whereArgs: [workspaceId],
+      orderBy: 'name COLLATE NOCASE',
+    );
+    return rows.map(FarmPlot.fromMap).toList(growable: false);
+  }
+
+  Future<void> addCropSeason({
+    required String id,
+    required String workspaceId,
+    required String plotId,
+    required String crop,
+    required String variety,
+    required String season,
+    required DateTime sowingDate,
+    DateTime? expectedHarvestDate,
+    required String notes,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final plots = await txn.query(
+        'farm_plots',
+        columns: ['name'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [plotId, workspaceId],
+        limit: 1,
+      );
+      if (plots.isEmpty) throw StateError('Khet ka record nahi mila.');
+      if (crop.trim().isEmpty) throw ArgumentError('Fasal ka naam zaroori hai.');
+      await txn.insert('crop_seasons', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'plot_id': plotId,
+        'plot_name': plots.single['name'],
+        'crop': crop.trim(),
+        'variety': variety.trim(),
+        'season': season,
+        'sowing_date': sowingDate.toUtc().toIso8601String(),
+        'expected_harvest_date': expectedHarvestDate?.toUtc().toIso8601String(),
+        'status': 'active',
+        'notes': notes.trim(),
+      });
+    });
+  }
+
+  Future<List<CropSeason>> cropSeasons(String workspaceId) async {
+    final db = await database;
+    final rows = await db.query(
+      'crop_seasons',
+      where: 'workspace_id = ?',
+      whereArgs: [workspaceId],
+      orderBy: 'sowing_date DESC',
+    );
+    return rows.map(CropSeason.fromMap).toList(growable: false);
+  }
+
+  Future<void> updateCropStatus({
+    required String workspaceId,
+    required String cropSeasonId,
+    required String status,
+  }) async {
+    if (!['planned', 'active', 'harvested'].contains(status)) {
+      throw ArgumentError('Crop status durust nahi.');
+    }
+    final db = await database;
+    final changed = await db.update(
+      'crop_seasons',
+      {'status': status},
+      where: 'id = ? AND workspace_id = ?',
+      whereArgs: [cropSeasonId, workspaceId],
+    );
+    if (changed != 1) throw StateError('Crop record nahi mila.');
+  }
+
+  Future<void> addFarmExpense({
+    required String id,
+    required String workspaceId,
+    required String plotId,
+    String? cropSeasonId,
+    required String category,
+    required String description,
+    required double amount,
+    required DateTime expenseDate,
+  }) async {
+    final paisa = (amount * 100).round();
+    if (paisa <= 0) throw ArgumentError('Kharcha zero se zyada hona chahiye.');
+    final db = await database;
+    await db.transaction((txn) async {
+      final plots = await txn.query(
+        'farm_plots',
+        columns: ['id'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [plotId, workspaceId],
+        limit: 1,
+      );
+      if (plots.isEmpty) throw StateError('Khet ka record nahi mila.');
+      if (cropSeasonId != null) {
+        final crops = await txn.query(
+          'crop_seasons',
+          columns: ['id'],
+          where: 'id = ? AND plot_id = ? AND workspace_id = ?',
+          whereArgs: [cropSeasonId, plotId, workspaceId],
+          limit: 1,
+        );
+        if (crops.isEmpty) throw StateError('Is khet ki fasal ka record nahi mila.');
+      }
+      await txn.insert('farm_expenses', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'plot_id': plotId,
+        'crop_season_id': cropSeasonId,
+        'category': category,
+        'description': description.trim(),
+        'amount_paisa': paisa,
+        'expense_date': expenseDate.toUtc().toIso8601String(),
+      });
+    });
+  }
+
+  Future<List<FarmExpense>> farmExpenses(String workspaceId) async {
+    final db = await database;
+    final rows = await db.query(
+      'farm_expenses',
+      where: 'workspace_id = ?',
+      whereArgs: [workspaceId],
+      orderBy: 'expense_date DESC',
+    );
+    return rows.map((row) => FarmExpense(
+      id: row['id']! as String,
+      workspaceId: row['workspace_id']! as String,
+      plotId: row['plot_id']! as String,
+      cropSeasonId: row['crop_season_id'] as String? ?? '',
+      category: row['category']! as String,
+      description: row['description']! as String,
+      amountPaisa: (row['amount_paisa']! as num).toInt(),
+      expenseDate: DateTime.parse(row['expense_date']! as String),
+    )).toList(growable: false);
+  }
+
+  Future<double> totalFarmExpenses(String workspaceId) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT COALESCE(SUM(amount_paisa), 0) AS amount FROM farm_expenses WHERE workspace_id = ?',
+      [workspaceId],
+    );
+    return (rows.single['amount']! as num).toInt() / 100;
   }
 
   Future<void> addPurchase({
