@@ -13,7 +13,8 @@ class LocalMunshiAi {
 
   static final LocalMunshiAi instance = LocalMunshiAi._();
   static const modelFileName = 'Qwen3-0.6B-Q4_K_M.gguf';
-  static const modelSha256 = 'b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e';
+  static const modelSha256 =
+      'b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e';
   static const minimumModelBytes = 300 * 1024 * 1024;
 
   LlamaEngine? _engine;
@@ -56,9 +57,7 @@ class LocalMunshiAi {
       throw StateError('Bundled offline AI model missing ya incomplete hai.');
     }
 
-    _engine = await LlamaEngine.load(
-      LlamaModel(ModelSource.path(path)),
-    );
+    _engine = await LlamaEngine.load(LlamaModel(ModelSource.path(path)));
   }
 
   Future<bool> _isValidModel(File file) async {
@@ -92,7 +91,9 @@ class LocalMunshiAi {
       data.lengthInBytes,
     );
     if (sha256.convert(bytes).toString() != modelSha256) {
-      throw StateError('Bundled offline AI model ki verification fail ho gayi.');
+      throw StateError(
+        'Bundled offline AI model ki verification fail ho gayi.',
+      );
     }
     await destination.parent.create(recursive: true);
     await destination.writeAsBytes(bytes, flush: true);
@@ -107,24 +108,22 @@ class LocalMunshiAi {
     }
     await load();
     final prompt = _buildPrompt(entryType, messages);
-    final response = await _engine!.create(
-      [
-        LlamaChatMessage.fromText(
-          role: LlamaChatRole.user,
-          text: prompt,
-        ),
-      ],
-      params: const GenerationParams(
-        maxTokens: 256,
-        temp: 0.1,
-      ),
-    ).text();
+    final response = await _engine!.create([
+      LlamaChatMessage.fromText(role: LlamaChatRole.user, text: prompt),
+    ], params: const GenerationParams(maxTokens: 256, temp: 0.1)).text();
 
     final decoded = _decodeJson(response);
     final rawFields = decoded['fields'];
     final fields = <String, String>{};
     if (rawFields is Map) {
-      for (final key in ['party', 'variety', 'quantity', 'unit', 'rate', 'paid']) {
+      for (final key in [
+        'party',
+        'variety',
+        'quantity',
+        'unit',
+        'rate',
+        'paid',
+      ]) {
         final value = rawFields[key];
         if (value == null) continue;
         final text = value.toString().trim();
@@ -165,7 +164,10 @@ class LocalMunshiAi {
   String _buildPrompt(String entryType, List<Map<String, String>> messages) {
     final kind = entryType == 'purchase' ? 'paddy purchase' : 'paddy sale';
     final conversation = messages
-        .where((message) => message['role'] == 'user' || message['role'] == 'assistant')
+        .where(
+          (message) =>
+              message['role'] == 'user' || message['role'] == 'assistant',
+        )
         .map((message) => '${message['role']}: ${message['content'] ?? ''}')
         .join('\n');
     return '''
@@ -190,7 +192,9 @@ $conversation
     final start = response.indexOf('{');
     final end = response.lastIndexOf('}');
     if (start < 0 || end <= start) {
-      throw const FormatException('Munshi AI ne durust draft format nahi diya. Dobara batayein.');
+      throw const FormatException(
+        'Munshi AI ne durust draft format nahi diya. Dobara batayein.',
+      );
     }
     final value = jsonDecode(response.substring(start, end + 1));
     if (value is! Map<String, dynamic>) {
@@ -203,7 +207,8 @@ $conversation
     if (value is String && value.trim().isNotEmpty && value.length <= 240) {
       return value.trim();
     }
-    if (missing.isEmpty) return 'Draft tayyar hai. Details check karein; abhi save nahi hua.';
+    if (missing.isEmpty)
+      return 'Draft tayyar hai. Details check karein; abhi save nahi hua.';
     return 'Mazeed tafseel chahiye: ${missing.first}.';
   }
 

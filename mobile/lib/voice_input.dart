@@ -28,22 +28,30 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
         if (mounted) {
           setState(() => _listening = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Voice input nahi chala: ${error.errorMsg}')),
+            SnackBar(
+              content: Text('Voice input nahi chala: ${error.errorMsg}'),
+            ),
           );
         }
       },
     );
     if (!_available) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Is device par speech recognition available nahi.')),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Is device par speech recognition available nahi.'),
+          ),
+        );
       return;
     }
     final locales = await _speech.locales();
     String? localeId;
     for (final preferred in ['ur_PK', 'ur-PK', 'en_PK', 'en-US']) {
       final match = locales.where((locale) => locale.localeId == preferred);
-      if (match.isNotEmpty) { localeId = match.first.localeId; break; }
+      if (match.isNotEmpty) {
+        localeId = match.first.localeId;
+        break;
+      }
     }
     await _speech.listen(
       localeId: localeId,
@@ -53,7 +61,9 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
         if (result.recognizedWords.isNotEmpty) {
           widget.controller.value = TextEditingValue(
             text: result.recognizedWords,
-            selection: TextSelection.collapsed(offset: result.recognizedWords.length),
+            selection: TextSelection.collapsed(
+              offset: result.recognizedWords.length,
+            ),
           );
         }
       },
@@ -71,7 +81,9 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
   Widget build(BuildContext context) => IconButton(
     tooltip: _listening ? 'Bolna band karein' : 'Bol kar likhein',
     onPressed: _toggle,
-    icon: Icon(_listening ? Icons.mic : Icons.mic_none,
-      color: _listening ? Theme.of(context).colorScheme.error : null),
+    icon: Icon(
+      _listening ? Icons.mic : Icons.mic_none,
+      color: _listening ? Theme.of(context).colorScheme.error : null,
+    ),
   );
 }

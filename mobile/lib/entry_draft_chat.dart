@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'local_munshi_ai.dart';
 import 'voice_input.dart';
 
@@ -39,7 +40,8 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
   }
 
   String _label(String key) => switch (key) {
-    'party' => widget.entryType == 'purchase' ? 'Supplier ka naam' : 'Customer ka naam',
+    'party' =>
+      widget.entryType == 'purchase' ? 'Supplier ka naam' : 'Customer ka naam',
     'variety' => 'Paddy variety',
     'quantity' => 'Quantity',
     'unit' => 'Unit',
@@ -66,7 +68,14 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
       );
       final fields = result['fields'] as Map<String, dynamic>? ?? {};
       final nextDraft = <String, String>{};
-      for (final key in ['party', 'variety', 'quantity', 'unit', 'rate', 'paid']) {
+      for (final key in [
+        'party',
+        'variety',
+        'quantity',
+        'unit',
+        'rate',
+        'paid',
+      ]) {
         final field = fields[key];
         if (field != null && field.toString().trim().isNotEmpty) {
           nextDraft[key] = field.toString();
@@ -74,10 +83,14 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
       }
       if (!mounted) return;
       setState(() {
-        _draft..clear()..addAll(nextDraft);
+        _draft
+          ..clear()
+          ..addAll(nextDraft);
         _messages.add({
           'role': 'assistant',
-          'content': result['reply']?.toString() ?? 'Details update ho gayi hain. Mazeed maloomat bata dein.',
+          'content':
+              result['reply']?.toString() ??
+              'Details update ho gayi hain. Mazeed maloomat bata dein.',
         });
         if (result['ready'] == true) {
           _messages.add({
@@ -125,7 +138,9 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
               ),
               for (final message in _messages)
                 Align(
-                  alignment: message['role'] == 'user' ? Alignment.centerRight : Alignment.centerLeft,
+                  alignment: message['role'] == 'user'
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
                   child: Card(
                     color: message['role'] == 'user'
                         ? Theme.of(context).colorScheme.primaryContainer
@@ -138,9 +153,16 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
                 ),
               if (_draft.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                const Text('Ab tak samjhi hui details', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text(
+                  'Ab tak samjhi hui details',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 for (final entry in _draft.entries)
-                  ListTile(dense: true, title: Text(_label(entry.key)), trailing: Text(entry.value)),
+                  ListTile(
+                    dense: true,
+                    title: Text(_label(entry.key)),
+                    trailing: Text(entry.value),
+                  ),
               ],
               if (_sending)
                 const Padding(
@@ -168,7 +190,10 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
                   ),
                 ),
                 VoiceInputButton(controller: _input),
-                IconButton(onPressed: _sending ? null : _send, icon: const Icon(Icons.send)),
+                IconButton(
+                  onPressed: _sending ? null : _send,
+                  icon: const Icon(Icons.send),
+                ),
               ],
             ),
           ),
@@ -178,7 +203,8 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: FilledButton.icon(
-                onPressed: () => Navigator.pop(context, Map<String, String>.from(_draft)),
+                onPressed: () =>
+                    Navigator.pop(context, Map<String, String>.from(_draft)),
                 icon: const Icon(Icons.assignment_turned_in),
                 label: const Text('Details form mein bharein'),
               ),

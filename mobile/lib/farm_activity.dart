@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'local_store.dart';
 
 String _activityLabel(String kind) => switch (kind) {
@@ -29,7 +30,9 @@ class _FarmActivityPageState extends State<FarmActivityPage> {
   }
 
   Future<void> _load() async {
-    final rows = await PaddyLocalStore.instance.farmActivities(widget.workspaceId);
+    final rows = await PaddyLocalStore.instance.farmActivities(
+      widget.workspaceId,
+    );
     if (!mounted) return;
     setState(() {
       _activities = rows;
@@ -69,53 +72,56 @@ class _FarmActivityPageState extends State<FarmActivityPage> {
     body: _loading
         ? const Center(child: CircularProgressIndicator())
         : _activities.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'Abhi aabpashi, khaad/spray ya katai ka record nahi. '
-                    'Naya record add karke shuru karein.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              )
-            : ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                itemCount: _activities.length,
-                itemBuilder: (context, index) {
-                  final row = _activities[index];
-                  final kind = row['kind']! as String;
-                  final quantity = row['quantity'] as num?;
-                  final cost = (row['cost_paisa']! as num).toInt() / 100;
-                  final date = DateTime.parse(row['happened_at']! as String).toLocal();
-                  final detail = [
-                    row['crop'] as String? ?? '',
-                    row['plot_name'] as String? ?? '',
-                    '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}',
-                  ].where((part) => part.isNotEmpty).join(' · ');
-                  return Card(
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        child: Icon(switch (kind) {
-                          'irrigation' => Icons.water_drop_outlined,
-                          'input' => Icons.grass,
-                          _ => Icons.agriculture,
-                        }),
-                      ),
-                      title: Text('${_activityLabel(kind)}: ${row['title']}'),
-                      subtitle: Text(
-                        detail +
-                        (quantity == null ? '' : '\n${quantity} ${row['unit']}') +
-                        (row['notes'] == '' ? '' : '\n${row['notes']}'),
-                      ),
-                      isThreeLine: quantity != null || row['notes'] != '',
-                      trailing: cost > 0
-                          ? Text('Rs ${cost.toStringAsFixed(0)}')
-                          : null,
-                    ),
-                  );
-                },
+        ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Abhi aabpashi, khaad/spray ya katai ka record nahi. '
+                'Naya record add karke shuru karein.',
+                textAlign: TextAlign.center,
               ),
+            ),
+          )
+        : ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+            itemCount: _activities.length,
+            itemBuilder: (context, index) {
+              final row = _activities[index];
+              final kind = row['kind']! as String;
+              final quantity = row['quantity'] as num?;
+              final cost = (row['cost_paisa']! as num).toInt() / 100;
+              final date = DateTime.parse(row['happened_at']! as String)
+                  .toLocal();
+              final detail = [
+                row['crop'] as String? ?? '',
+                row['plot_name'] as String? ?? '',
+                '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}',
+              ].where((part) => part.isNotEmpty).join(' · ');
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                    child: Icon(switch (kind) {
+                      'irrigation' => Icons.water_drop_outlined,
+                      'input' => Icons.grass,
+                      _ => Icons.agriculture,
+                    }),
+                  ),
+                  title: Text('${_activityLabel(kind)}: ${row['title']}'),
+                  subtitle: Text(
+                    detail +
+                        (quantity == null
+                            ? ''
+                            : '\n${quantity} ${row['unit']}') +
+                        (row['notes'] == '' ? '' : '\n${row['notes']}'),
+                  ),
+                  isThreeLine: quantity != null || row['notes'] != '',
+                  trailing: cost > 0
+                      ? Text('Rs ${cost.toStringAsFixed(0)}')
+                      : null,
+                ),
+              );
+            },
+          ),
   );
 }
 
@@ -197,9 +203,18 @@ class _FarmActivityEntryPageState extends State<_FarmActivityEntryPage> {
               border: OutlineInputBorder(),
             ),
             items: const [
-              DropdownMenuItem(value: 'irrigation', child: Text('Aabpashi / pani')),
-              DropdownMenuItem(value: 'input', child: Text('Khaad / spray / dawa')),
-              DropdownMenuItem(value: 'harvest', child: Text('Katai / paidawar')),
+              DropdownMenuItem(
+                value: 'irrigation',
+                child: Text('Aabpashi / pani'),
+              ),
+              DropdownMenuItem(
+                value: 'input',
+                child: Text('Khaad / spray / dawa'),
+              ),
+              DropdownMenuItem(
+                value: 'harvest',
+                child: Text('Katai / paidawar'),
+              ),
             ],
             onChanged: (value) {
               if (value != null) {
@@ -234,7 +249,8 @@ class _FarmActivityEntryPageState extends State<_FarmActivityEntryPage> {
               border: const OutlineInputBorder(),
             ),
             validator: (value) {
-              if (_kind == 'harvest' && (value == null || value.trim().isEmpty)) {
+              if (_kind == 'harvest' &&
+                  (value == null || value.trim().isEmpty)) {
                 return 'Paidawar ki miqdar likhein';
               }
               if (value != null && value.trim().isNotEmpty) {
@@ -293,7 +309,9 @@ class _FarmActivityEntryPageState extends State<_FarmActivityEntryPage> {
               if (selected != null) setState(() => _date = selected);
             },
             icon: const Icon(Icons.calendar_month),
-            label: Text('Tareekh: ${_date.toLocal().toString().split(' ').first}'),
+            label: Text(
+              'Tareekh: ${_date.toLocal().toString().split(' ').first}',
+            ),
           ),
           const SizedBox(height: 14),
           TextFormField(
@@ -306,37 +324,39 @@ class _FarmActivityEntryPageState extends State<_FarmActivityEntryPage> {
           ),
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _saving ? null : () async {
-              if (!_formKey.currentState!.validate()) return;
-              setState(() => _saving = true);
-              try {
-                await PaddyLocalStore.instance.addFarmActivity(
-                  id: DateTime.now().microsecondsSinceEpoch.toString(),
-                  workspaceId: widget.workspaceId,
-                  cropSeasonId: _cropId,
-                  kind: _kind,
-                  title: _title.text,
-                  quantity: _quantity.text.trim().isEmpty
-                      ? null
-                      : double.parse(_quantity.text.trim()),
-                  unit: _unit,
-                  cost: _cost.text.trim().isEmpty
-                      ? 0
-                      : double.parse(_cost.text.trim()),
-                  notes: _notes.text,
-                  happenedAt: _date,
-                );
-                if (mounted) Navigator.pop(context, true);
-              } catch (error) {
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error.toString())),
-                  );
-                }
-              } finally {
-                if (mounted) setState(() => _saving = false);
-              }
-            },
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (!_formKey.currentState!.validate()) return;
+                    setState(() => _saving = true);
+                    try {
+                      await PaddyLocalStore.instance.addFarmActivity(
+                        id: DateTime.now().microsecondsSinceEpoch.toString(),
+                        workspaceId: widget.workspaceId,
+                        cropSeasonId: _cropId,
+                        kind: _kind,
+                        title: _title.text,
+                        quantity: _quantity.text.trim().isEmpty
+                            ? null
+                            : double.parse(_quantity.text.trim()),
+                        unit: _unit,
+                        cost: _cost.text.trim().isEmpty
+                            ? 0
+                            : double.parse(_cost.text.trim()),
+                        notes: _notes.text,
+                        happenedAt: _date,
+                      );
+                      if (mounted) Navigator.pop(context, true);
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(error.toString())),
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _saving = false);
+                    }
+                  },
             child: Text(_saving ? 'Save ho raha hai...' : 'Record save karein'),
           ),
         ],

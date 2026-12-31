@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'local_store.dart';
 import 'farm_receivables.dart';
 import 'farm_report_details.dart';
@@ -48,17 +49,14 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => _FarmCropSaleEntry(
-          workspaceId: widget.workspaceId,
-          crops: crops,
-        ),
+        builder: (_) =>
+            _FarmCropSaleEntry(workspaceId: widget.workspaceId, crops: crops),
       ),
     );
     if (saved == true) await _load();
   }
 
-  String _money(Object? paisa) =>
-      'Rs ${((paisa as num?)?.toInt() ?? 0) / 100}';
+  String _money(Object? paisa) => 'Rs ${((paisa as num?)?.toInt() ?? 0) / 100}';
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -80,7 +78,9 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
                     await Navigator.push<void>(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => FarmReceivablesPage(workspaceId: widget.workspaceId),
+                        builder: (_) => FarmReceivablesPage(
+                          workspaceId: widget.workspaceId,
+                        ),
                       ),
                     );
                     await _load();
@@ -93,80 +93,115 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
                   onPressed: () => Navigator.push<void>(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => FarmDetailedReportPage(workspaceId: widget.workspaceId),
+                      builder: (_) => FarmDetailedReportPage(
+                        workspaceId: widget.workspaceId,
+                      ),
                     ),
                   ),
                   icon: const Icon(Icons.analytics_outlined),
                   label: const Text('Tafseeli report aur Excel CSV'),
                 ),
                 const SizedBox(height: 16),
-                const Text('Season-wise hisaab',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Season-wise hisaab',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 6),
-                const Text('Munafa = sale ki kul raqam − darj shuda farming kharcha.'),
+                const Text(
+                  'Munafa = sale ki kul raqam − darj shuda farming kharcha.',
+                ),
                 if (_reports.isEmpty)
-                  const Card(child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Report ke liye pehle fasal / season add karein.'),
-                  )),
-                for (final row in _reports)
-                  Builder(builder: (context) {
-                    final sales = (row['sales_paisa']! as num).toInt();
-                    final expense = (row['expense_paisa']! as num).toInt();
-                    final profit = sales - expense;
-                    final receivable = (row['receivable_paisa']! as num).toInt();
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${row['crop']} · ${row['plot_name']}',
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                            Text('${row['season']} season'),
-                            const Divider(),
-                            _line('Kul sale', sales),
-                            _line('Kul kharcha', expense),
-                            _line('Abhi wasool hona hai', receivable),
-                            const Divider(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('Andazati munafa / nuqsan',
-                                  style: TextStyle(fontWeight: FontWeight.bold)),
-                                Text(_money(profit),
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 18,
-                                    color: profit >= 0 ? Colors.green : Colors.red,
-                                  )),
-                              ],
-                            ),
-                          ],
-                        ),
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'Report ke liye pehle fasal / season add karein.',
                       ),
-                    );
-                  }),
+                    ),
+                  ),
+                for (final row in _reports)
+                  Builder(
+                    builder: (context) {
+                      final sales = (row['sales_paisa']! as num).toInt();
+                      final expense = (row['expense_paisa']! as num).toInt();
+                      final profit = sales - expense;
+                      final receivable = (row['receivable_paisa']! as num)
+                          .toInt();
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${row['crop']} · ${row['plot_name']}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              Text('${row['season']} season'),
+                              const Divider(),
+                              _line('Kul sale', sales),
+                              _line('Kul kharcha', expense),
+                              _line('Abhi wasool hona hai', receivable),
+                              const Divider(),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Andazati munafa / nuqsan',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    _money(profit),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 18,
+                                      color: profit >= 0
+                                          ? Colors.green
+                                          : Colors.red,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 const SizedBox(height: 16),
-                const Text('Fasal ki sale history',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Fasal ki sale history',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
                 if (_sales.isEmpty)
-                  const Card(child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Abhi koi fasal sale record nahi hui.'),
-                  )),
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Abhi koi fasal sale record nahi hui.'),
+                    ),
+                  ),
                 for (final row in _sales)
                   Card(
                     child: ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.local_shipping_outlined)),
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.local_shipping_outlined),
+                      ),
                       title: Text('${row['buyer']} · ${row['crop']}'),
                       subtitle: Text(
                         '${row['quantity']} ${row['unit']} × Rs ${((row['rate_paisa']! as num).toInt() / 100).toStringAsFixed(2)}'
                         '\n${row['plot_name']} · ${row['season']}',
                       ),
                       isThreeLine: true,
-                      trailing: Text(_money(row['total_paisa']),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                      trailing: Text(
+                        _money(row['total_paisa']),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
               ],
@@ -184,10 +219,7 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
 }
 
 class _FarmCropSaleEntry extends StatefulWidget {
-  const _FarmCropSaleEntry({
-    required this.workspaceId,
-    required this.crops,
-  });
+  const _FarmCropSaleEntry({required this.workspaceId, required this.crops});
   final String workspaceId;
   final List<CropSeason> crops;
   @override
@@ -222,13 +254,16 @@ class _FarmCropSaleEntryState extends State<_FarmCropSaleEntry> {
   double? get _total {
     final q = double.tryParse(_quantity.text);
     final r = double.tryParse(_rate.text);
-    if (q == null || r == null || !q.isFinite || !r.isFinite || q <= 0 || r < 0) return null;
+    if (q == null || r == null || !q.isFinite || !r.isFinite || q <= 0 || r < 0)
+      return null;
     return (q * r * 100).round() / 100;
   }
 
   String? _positive(String? value) {
     final n = double.tryParse(value?.trim() ?? '');
-    return n == null || !n.isFinite || n <= 0 ? 'Zero se zyada sahi quantity likhein' : null;
+    return n == null || !n.isFinite || n <= 0
+        ? 'Zero se zyada sahi quantity likhein'
+        : null;
   }
 
   String? _rateValid(String? value) {
@@ -261,9 +296,8 @@ class _FarmCropSaleEntryState extends State<_FarmCropSaleEntry> {
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -280,35 +314,55 @@ class _FarmCropSaleEntryState extends State<_FarmCropSaleEntry> {
         children: [
           DropdownButtonFormField<String>(
             initialValue: _cropId,
-            decoration: const InputDecoration(labelText: 'Fasal / season', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+              labelText: 'Fasal / season',
+              border: OutlineInputBorder(),
+            ),
             items: [
               for (final crop in widget.crops)
-                DropdownMenuItem(value: crop.id, child: Text('${crop.crop} · ${crop.plotName}')),
+                DropdownMenuItem(
+                  value: crop.id,
+                  child: Text('${crop.crop} · ${crop.plotName}'),
+                ),
             ],
-            onChanged: (value) { if (value != null) setState(() => _cropId = value); },
+            onChanged: (value) {
+              if (value != null) setState(() => _cropId = value);
+            },
           ),
           const SizedBox(height: 14),
           TextFormField(
             controller: _buyer,
-            decoration: const InputDecoration(labelText: 'Buyer / khareedaar', border: OutlineInputBorder()),
-            validator: (v) => v == null || v.trim().isEmpty ? 'Buyer ka naam likhein' : null,
+            decoration: const InputDecoration(
+              labelText: 'Buyer / khareedaar',
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) =>
+                v == null || v.trim().isEmpty ? 'Buyer ka naam likhein' : null,
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: _unit,
-            decoration: const InputDecoration(labelText: 'Wazan ki unit', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+              labelText: 'Wazan ki unit',
+              border: OutlineInputBorder(),
+            ),
             items: const [
               DropdownMenuItem(value: 'Maund', child: Text('Maund')),
               DropdownMenuItem(value: 'Kg', child: Text('Kg')),
               DropdownMenuItem(value: 'Bora', child: Text('Bora')),
             ],
-            onChanged: (v) { if (v != null) setState(() => _unit = v); },
+            onChanged: (v) {
+              if (v != null) setState(() => _unit = v);
+            },
           ),
           const SizedBox(height: 14),
           TextFormField(
             controller: _quantity,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'Quantity ($_unit)', border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+              labelText: 'Quantity ($_unit)',
+              border: const OutlineInputBorder(),
+            ),
             validator: _positive,
             onChanged: (_) => setState(() {}),
           ),
@@ -316,7 +370,10 @@ class _FarmCropSaleEntryState extends State<_FarmCropSaleEntry> {
           TextFormField(
             controller: _rate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: 'Rate (Rs per $_unit)', border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+              labelText: 'Rate (Rs per $_unit)',
+              border: const OutlineInputBorder(),
+            ),
             validator: _rateValid,
             onChanged: (_) => setState(() {}),
           ),
@@ -324,16 +381,28 @@ class _FarmCropSaleEntryState extends State<_FarmCropSaleEntry> {
           TextFormField(
             controller: _paid,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Abhi wasool raqam (Rs)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(
+              labelText: 'Abhi wasool raqam (Rs)',
+              border: OutlineInputBorder(),
+            ),
             validator: _paidValid,
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 14),
-          Card(child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(_total == null ? 'Quantity aur rate likhein' : 'Kul sale: Rs ${_total!.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          )),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                _total == null
+                    ? 'Quantity aur rate likhein'
+                    : 'Kul sale: Rs ${_total!.toStringAsFixed(2)}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
           const SizedBox(height: 18),
           FilledButton(
             onPressed: _saving ? null : _save,

@@ -6,7 +6,6 @@ The model can propose draft fields and ask a question; it cannot save records.
 import json
 import os
 
-
 SYSTEM_PROMPT = """You are Paddy App's Digital Munshi for paddy traders.
 Understand Urdu, Roman Urdu and English. The user is preparing a PURCHASE or SALE.
 Return ONLY one JSON object with keys:

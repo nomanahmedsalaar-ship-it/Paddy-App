@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'local_store.dart';
 
 class FarmReceivablesPage extends StatefulWidget {
@@ -12,16 +13,25 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
   bool _loading = true;
   List<Map<String, Object?>> _rows = [];
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   Future<void> _load() async {
-    final rows = await PaddyLocalStore.instance.farmCropReceivables(widget.workspaceId);
+    final rows = await PaddyLocalStore.instance.farmCropReceivables(
+      widget.workspaceId,
+    );
     if (!mounted) return;
-    setState(() { _rows = rows; _loading = false; });
+    setState(() {
+      _rows = rows;
+      _loading = false;
+    });
   }
 
   int get _totalDue => _rows.fold<int>(
-    0, (sum, row) => sum + (row['due_paisa']! as num).toInt(),
+    0,
+    (sum, row) => sum + (row['due_paisa']! as num).toInt(),
   );
 
   String _money(Object? paisa) =>
@@ -46,11 +56,16 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
               TextFormField(
                 controller: controller,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Wasool raqam (Rs)'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Wasool raqam (Rs)',
+                ),
                 validator: (value) {
                   final amount = double.tryParse(value?.trim() ?? '');
-                  if (amount == null || !amount.isFinite || amount <= 0) return 'Sahi raqam likhein';
+                  if (amount == null || !amount.isFinite || amount <= 0)
+                    return 'Sahi raqam likhein';
                   if (amount > due) return 'Baqi raqam se zyada nahi ho sakti';
                   return null;
                 },
@@ -59,14 +74,23 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () {
-            if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
-          }, child: const Text('Wasooli save karein')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Wasooli save karein'),
+          ),
         ],
       ),
     );
-    if (saved != true) { controller.dispose(); return; }
+    if (saved != true) {
+      controller.dispose();
+      return;
+    }
     try {
       await PaddyLocalStore.instance.receiveFarmCropSalePayment(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -82,9 +106,9 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
         await _load();
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       controller.dispose();
     }
@@ -92,7 +116,8 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
 
   Future<void> _history(Map<String, Object?> row) async {
     final entries = await PaddyLocalStore.instance.farmCropSalePaymentHistory(
-      widget.workspaceId, row['sale_id']! as String,
+      widget.workspaceId,
+      row['sale_id']! as String,
     );
     if (!mounted) return;
     await showModalBottomSheet<void>(
@@ -104,8 +129,10 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('Payment history — ${row['buyer']}',
-                  style: Theme.of(ctx).textTheme.titleMedium),
+                child: Text(
+                  'Payment history — ${row['buyer']}',
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
               ),
               Expanded(
                 child: entries.isEmpty
@@ -114,7 +141,9 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
                         itemCount: entries.length,
                         itemBuilder: (_, index) {
                           final entry = entries[index];
-                          final date = DateTime.parse(entry['paid_at']! as String).toLocal();
+                          final date = DateTime.parse(
+                            entry['paid_at']! as String,
+                          ).toLocal();
                           return ListTile(
                             leading: const Icon(Icons.payments_outlined),
                             title: Text(_money(entry['amount_paisa'])),
@@ -148,17 +177,21 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
                       children: [
                         const Text('Total baqaya wasooli'),
                         const SizedBox(height: 6),
-                        Text(_money(_totalDue),
-                          style: Theme.of(context).textTheme.headlineSmall),
+                        Text(
+                          _money(_totalDue),
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
                       ],
                     ),
                   ),
                 ),
                 if (_rows.isEmpty)
-                  const Card(child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text('Kisi buyer ka baqaya nahi hai.'),
-                  )),
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(18),
+                      child: Text('Kisi buyer ka baqaya nahi hai.'),
+                    ),
+                  ),
                 for (final row in _rows)
                   Card(
                     child: Padding(
@@ -166,9 +199,16 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('${row['buyer']} · ${row['crop']}',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          Text('${row['plot_name']} · ${row['season']} · ${row['quantity']} ${row['unit']}'),
+                          Text(
+                            '${row['buyer']} · ${row['crop']}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          Text(
+                            '${row['plot_name']} · ${row['season']} · ${row['quantity']} ${row['unit']}',
+                          ),
                           const SizedBox(height: 8),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -178,8 +218,10 @@ class _FarmReceivablesPageState extends State<FarmReceivablesPage> {
                             ],
                           ),
                           const SizedBox(height: 4),
-                          Text('Baqaya: ${_money(row['due_paisa'])}',
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            'Baqaya: ${_money(row['due_paisa'])}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                           Row(
                             children: [
                               TextButton.icon(

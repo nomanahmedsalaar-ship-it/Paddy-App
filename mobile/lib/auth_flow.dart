@@ -89,7 +89,9 @@ class PaddyAuthService {
       body: jsonEncode({'credential': idToken}),
     );
     if (response.statusCode != 200) {
-      throw StateError('Login mukammal nahi hua. Server: ${response.statusCode}');
+      throw StateError(
+        'Login mukammal nahi hua. Server: ${response.statusCode}',
+      );
     }
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     final token = body['access_token'] as String?;
@@ -149,7 +151,9 @@ class PaddyAuthService {
       body: jsonEncode({'name': name.trim(), 'workspace_type': workspaceType}),
     );
     if (response.statusCode != 200) {
-      throw StateError('Workspace save nahi hua. Server: ${response.statusCode}');
+      throw StateError(
+        'Workspace save nahi hua. Server: ${response.statusCode}',
+      );
     }
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     return PaddyAuthSession(
@@ -204,7 +208,8 @@ class AuthGate extends StatefulWidget {
     BuildContext context,
     Future<void> Function() onLogout,
     List<Map<String, dynamic>> workspaces,
-  ) homeBuilder;
+  )
+  homeBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();

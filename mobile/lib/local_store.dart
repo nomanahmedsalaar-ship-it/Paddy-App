@@ -140,7 +140,15 @@ class CropSeason {
     required this.status,
     required this.notes,
   });
-  final String id, workspaceId, plotId, plotName, crop, variety, season, status, notes;
+  final String id,
+      workspaceId,
+      plotId,
+      plotName,
+      crop,
+      variety,
+      season,
+      status,
+      notes;
   final DateTime sowingDate;
   final DateTime? expectedHarvestDate;
   factory CropSeason.fromMap(Map<String, Object?> row) => CropSeason(
@@ -153,7 +161,8 @@ class CropSeason {
     season: row['season']! as String,
     sowingDate: DateTime.parse(row['sowing_date']! as String),
     expectedHarvestDate: row['expected_harvest_date'] == null
-        ? null : DateTime.parse(row['expected_harvest_date']! as String),
+        ? null
+        : DateTime.parse(row['expected_harvest_date']! as String),
     status: row['status']! as String,
     notes: row['notes']! as String,
   );
@@ -273,7 +282,8 @@ class PaddyLocalStore {
 
   Future<List<Map<String, Object?>>> farmInventory(String workspaceId) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT item_name, category, unit,
         SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END) AS available,
         SUM(CASE WHEN movement = 'in' THEN quantity ELSE 0 END) AS total_in,
@@ -282,14 +292,21 @@ class PaddyLocalStore {
       WHERE workspace_id = ?
       GROUP BY lower(trim(item_name)), category, unit
       ORDER BY category, item_name COLLATE NOCASE
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
-  Future<List<Map<String, Object?>>> farmInventoryHistory(String workspaceId) async {
+  Future<List<Map<String, Object?>>> farmInventoryHistory(
+    String workspaceId,
+  ) async {
     final db = await database;
-    return db.query('farm_inventory_events',
-      where: 'workspace_id = ?', whereArgs: [workspaceId],
-      orderBy: 'event_date DESC');
+    return db.query(
+      'farm_inventory_events',
+      where: 'workspace_id = ?',
+      whereArgs: [workspaceId],
+      orderBy: 'event_date DESC',
+    );
   }
 
   Future<void> addFarmInventoryMovement({
@@ -306,10 +323,14 @@ class PaddyLocalStore {
     String cropSeasonId = '',
   }) async {
     final name = itemName.trim();
-    if (name.isEmpty || !quantity.isFinite || quantity <= 0 ||
-        !unitCost.isFinite || unitCost < 0 ||
+    if (name.isEmpty ||
+        !quantity.isFinite ||
+        quantity <= 0 ||
+        !unitCost.isFinite ||
+        unitCost < 0 ||
         !['Seed', 'Fertilizer', 'Spray', 'Other'].contains(category) ||
-        !['in', 'out'].contains(movement) || unit.trim().isEmpty) {
+        !['in', 'out'].contains(movement) ||
+        unit.trim().isEmpty) {
       throw ArgumentError('Inventory ki maloomat durust nahi.');
     }
     if (movement == 'out' && category != 'Other' && cropSeasonId.isEmpty) {
@@ -318,20 +339,27 @@ class PaddyLocalStore {
     final db = await database;
     await db.transaction((txn) async {
       if (cropSeasonId.isNotEmpty) {
-        final crops = await txn.query('crop_seasons',
-          columns: ['id'], where: 'id = ? AND workspace_id = ?',
-          whereArgs: [cropSeasonId, workspaceId], limit: 1);
+        final crops = await txn.query(
+          'crop_seasons',
+          columns: ['id'],
+          where: 'id = ? AND workspace_id = ?',
+          whereArgs: [cropSeasonId, workspaceId],
+          limit: 1,
+        );
         if (crops.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
       }
       var effectiveUnitCost = unitCost;
       if (movement == 'out') {
-        final rows = await txn.rawQuery('''
+        final rows = await txn.rawQuery(
+          '''
           SELECT COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END), 0) AS available,
             COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity * unit_cost_paisa ELSE 0 END), 0) AS purchase_value,
             COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE 0 END), 0) AS purchased_quantity
           FROM farm_inventory_events
           WHERE workspace_id = ? AND lower(trim(item_name)) = lower(trim(?)) AND unit = ?
-        ''', [workspaceId, name, unit]);
+        ''',
+          [workspaceId, name, unit],
+        );
         final available = (rows.single['available'] as num).toDouble();
         if (quantity > available + 0.0000001) {
           throw StateError('Stock kam hai. Available: $available $unit');
@@ -339,26 +367,42 @@ class PaddyLocalStore {
         if (effectiveUnitCost == 0) {
           final bought = (rows.single['purchased_quantity'] as num).toDouble();
           if (bought > 0) {
-            effectiveUnitCost = (rows.single['purchase_value'] as num).toDouble() / bought / 100;
+            effectiveUnitCost =
+                (rows.single['purchase_value'] as num).toDouble() /
+                bought /
+                100;
           }
         }
       }
       final costPaisa = (quantity * effectiveUnitCost * 100).round();
       await txn.insert('farm_inventory_events', {
-        'id': id, 'workspace_id': workspaceId, 'item_name': name,
-        'category': category, 'movement': movement, 'quantity': quantity,
-        'unit': unit, 'unit_cost_paisa': (effectiveUnitCost * 100).round(),
+        'id': id,
+        'workspace_id': workspaceId,
+        'item_name': name,
+        'category': category,
+        'movement': movement,
+        'quantity': quantity,
+        'unit': unit,
+        'unit_cost_paisa': (effectiveUnitCost * 100).round(),
         'event_date': eventDate.toUtc().toIso8601String(),
-        'notes': notes.trim(), 'crop_season_id': cropSeasonId.isEmpty ? null : cropSeasonId,
+        'notes': notes.trim(),
+        'crop_season_id': cropSeasonId.isEmpty ? null : cropSeasonId,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
-      if (movement == 'out' && cropSeasonId.isNotEmpty &&
+      if (movement == 'out' &&
+          cropSeasonId.isNotEmpty &&
           ['Seed', 'Fertilizer', 'Spray'].contains(category)) {
         await txn.insert('farm_activities', {
-          'id': '$id-usage', 'workspace_id': workspaceId,
-          'crop_season_id': cropSeasonId, 'kind': 'input',
-          'title': '$name istemal', 'quantity': quantity, 'unit': unit,
+          'id': '$id-usage',
+          'workspace_id': workspaceId,
+          'crop_season_id': cropSeasonId,
+          'kind': 'input',
+          'title': '$name istemal',
+          'quantity': quantity,
+          'unit': unit,
           'cost_paisa': costPaisa,
-          'notes': notes.trim().isEmpty ? 'Inventory se $category istemal' : notes.trim(),
+          'notes': notes.trim().isEmpty
+              ? 'Inventory se $category istemal'
+              : notes.trim(),
           'happened_at': eventDate.toUtc().toIso8601String(),
         }, conflictAlgorithm: ConflictAlgorithm.abort);
       }
@@ -366,7 +410,9 @@ class PaddyLocalStore {
   }
 
   Future<void> _upgradeFarmInventoryCropLink(Database db) async {
-    await db.execute('ALTER TABLE farm_inventory_events ADD COLUMN crop_season_id TEXT');
+    await db.execute(
+      'ALTER TABLE farm_inventory_events ADD COLUMN crop_season_id TEXT',
+    );
     await db.execute(
       'CREATE INDEX farm_inventory_crop_usage ON farm_inventory_events(workspace_id, crop_season_id, event_date DESC)',
     );
@@ -401,20 +447,28 @@ class PaddyLocalStore {
     required DateTime harvestedAt,
     required String notes,
   }) async {
-    if (!quantity.isFinite || quantity <= 0 ||
+    if (!quantity.isFinite ||
+        quantity <= 0 ||
         !['Maund', 'Kg', 'Bora'].contains(unit)) {
       throw ArgumentError('Paidawar ki quantity ya unit durust nahi.');
     }
     final db = await database;
     await db.transaction((txn) async {
-      final crop = await txn.query('crop_seasons',
-        columns: ['id'], where: 'id = ? AND workspace_id = ?',
-        whereArgs: [cropSeasonId, workspaceId], limit: 1);
+      final crop = await txn.query(
+        'crop_seasons',
+        columns: ['id'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSeasonId, workspaceId],
+        limit: 1,
+      );
       if (crop.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
       await txn.insert('farm_yield_records', {
-        'id': id, 'workspace_id': workspaceId,
-        'crop_season_id': cropSeasonId, 'quantity': quantity,
-        'unit': unit, 'quality': quality.trim(),
+        'id': id,
+        'workspace_id': workspaceId,
+        'crop_season_id': cropSeasonId,
+        'quantity': quantity,
+        'unit': unit,
+        'quality': quality.trim(),
         'harvested_at': harvestedAt.toUtc().toIso8601String(),
         'notes': notes.trim(),
         'created_at': DateTime.now().toUtc().toIso8601String(),
@@ -422,21 +476,29 @@ class PaddyLocalStore {
     });
   }
 
-  Future<List<Map<String, Object?>>> farmYieldRecords(String workspaceId) async {
+  Future<List<Map<String, Object?>>> farmYieldRecords(
+    String workspaceId,
+  ) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT y.*, c.crop, c.plot_name, c.season, p.area, p.area_unit
       FROM farm_yield_records y
       JOIN crop_seasons c ON c.id = y.crop_season_id AND c.workspace_id = y.workspace_id
       JOIN farm_plots p ON p.id = c.plot_id AND p.workspace_id = c.workspace_id
       WHERE y.workspace_id = ?
       ORDER BY y.harvested_at DESC
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
-  Future<List<Map<String, Object?>>> farmYieldSummary(String workspaceId) async {
+  Future<List<Map<String, Object?>>> farmYieldSummary(
+    String workspaceId,
+  ) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT c.id AS crop_season_id, c.crop, c.plot_name, c.season,
         p.area, p.area_unit, y.unit,
         SUM(y.quantity) AS total_yield,
@@ -458,7 +520,9 @@ class PaddyLocalStore {
       WHERE c.workspace_id = ?
       GROUP BY c.id, c.crop, c.plot_name, c.season, p.area, p.area_unit, y.unit
       ORDER BY c.sowing_date DESC
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
   Future<void> _createFarmTaskTable(Database db) async {
@@ -483,14 +547,17 @@ class PaddyLocalStore {
 
   Future<List<Map<String, Object?>>> farmTasks(String workspaceId) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT t.*, c.crop AS crop_name, p.name AS plot_name
       FROM farm_tasks t
       LEFT JOIN crop_seasons c ON c.id = t.crop_season_id AND c.workspace_id = t.workspace_id
       LEFT JOIN farm_plots p ON p.id = c.plot_id AND p.workspace_id = c.workspace_id
       WHERE t.workspace_id = ?
       ORDER BY CASE t.status WHEN 'pending' THEN 0 ELSE 1 END, t.due_at ASC
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
   Future<void> addFarmTask({
@@ -503,22 +570,36 @@ class PaddyLocalStore {
     required String notes,
   }) async {
     if (title.trim().isEmpty ||
-        !['Irrigation', 'Fertilizer', 'Spray', 'Weeding', 'Harvest', 'Other'].contains(taskType)) {
+        ![
+          'Irrigation',
+          'Fertilizer',
+          'Spray',
+          'Weeding',
+          'Harvest',
+          'Other',
+        ].contains(taskType)) {
       throw ArgumentError('Task ki maloomat durust nahi.');
     }
     final db = await database;
     if (cropSeasonId.isNotEmpty) {
-      final crop = await db.query('crop_seasons',
-        columns: ['id'], where: 'id = ? AND workspace_id = ?',
-        whereArgs: [cropSeasonId, workspaceId], limit: 1);
+      final crop = await db.query(
+        'crop_seasons',
+        columns: ['id'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSeasonId, workspaceId],
+        limit: 1,
+      );
       if (crop.isEmpty) throw StateError('Selected fasal nahi mili.');
     }
     await db.insert('farm_tasks', {
-      'id': id, 'workspace_id': workspaceId,
+      'id': id,
+      'workspace_id': workspaceId,
       'crop_season_id': cropSeasonId.isEmpty ? null : cropSeasonId,
-      'title': title.trim(), 'task_type': taskType,
+      'title': title.trim(),
+      'task_type': taskType,
       'due_at': dueAt.toUtc().toIso8601String(),
-      'notes': notes.trim(), 'status': 'pending',
+      'notes': notes.trim(),
+      'status': 'pending',
       'created_at': DateTime.now().toUtc().toIso8601String(),
     }, conflictAlgorithm: ConflictAlgorithm.abort);
   }
@@ -532,10 +613,17 @@ class PaddyLocalStore {
       throw ArgumentError('Task status durust nahi.');
     }
     final db = await database;
-    await db.update('farm_tasks', {
-      'status': status,
-      'completed_at': status == 'done' ? DateTime.now().toUtc().toIso8601String() : null,
-    }, where: 'id = ? AND workspace_id = ?', whereArgs: [taskId, workspaceId]);
+    await db.update(
+      'farm_tasks',
+      {
+        'status': status,
+        'completed_at': status == 'done'
+            ? DateTime.now().toUtc().toIso8601String()
+            : null,
+      },
+      where: 'id = ? AND workspace_id = ?',
+      whereArgs: [taskId, workspaceId],
+    );
   }
 
   Future<void> _createPurchases(Database db) async {
@@ -735,8 +823,12 @@ class PaddyLocalStore {
     required DateTime soldAt,
   }) async {
     if (buyer.trim().isEmpty) throw ArgumentError('Buyer ka naam zaroori hai.');
-    if (!quantity.isFinite || quantity <= 0 || !rate.isFinite || rate < 0 ||
-        !paid.isFinite || paid < 0) {
+    if (!quantity.isFinite ||
+        quantity <= 0 ||
+        !rate.isFinite ||
+        rate < 0 ||
+        !paid.isFinite ||
+        paid < 0) {
       throw ArgumentError('Quantity, rate ya payment durust nahi.');
     }
     final totalPaisa = (quantity * rate * 100).round();
@@ -840,9 +932,12 @@ class PaddyLocalStore {
     );
   }
 
-  Future<List<Map<String, Object?>>> farmCropReceivables(String workspaceId) async {
+  Future<List<Map<String, Object?>>> farmCropReceivables(
+    String workspaceId,
+  ) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT s.id AS sale_id, s.buyer, s.quantity, s.unit, s.total_paisa,
         s.paid_paisa, s.total_paisa - s.paid_paisa AS due_paisa,
         s.sold_at, c.crop, c.plot_name, c.season
@@ -850,7 +945,9 @@ class PaddyLocalStore {
       JOIN crop_seasons c ON c.id = s.crop_season_id
       WHERE s.workspace_id = ? AND s.total_paisa > s.paid_paisa
       ORDER BY s.sold_at ASC
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
   Future<List<Map<String, Object?>>> farmCropSales(String workspaceId) async {
@@ -863,9 +960,12 @@ class PaddyLocalStore {
     );
   }
 
-  Future<List<Map<String, Object?>>> farmSeasonProfit(String workspaceId) async {
+  Future<List<Map<String, Object?>>> farmSeasonProfit(
+    String workspaceId,
+  ) async {
     final db = await database;
-    return db.rawQuery('''
+    return db.rawQuery(
+      '''
       SELECT c.id AS crop_id, c.crop, c.plot_name, c.season, c.sowing_date,
         COALESCE((SELECT SUM(s.total_paisa) FROM farm_crop_sales s
           WHERE s.workspace_id = c.workspace_id AND s.crop_season_id = c.id), 0)
@@ -881,7 +981,9 @@ class PaddyLocalStore {
       FROM crop_seasons c
       WHERE c.workspace_id = ?
       ORDER BY c.sowing_date DESC
-    ''', [workspaceId]);
+    ''',
+      [workspaceId],
+    );
   }
 
   Future<void> addFarmActivity({
@@ -899,7 +1001,8 @@ class PaddyLocalStore {
     if (!['irrigation', 'input', 'harvest'].contains(kind)) {
       throw ArgumentError('Activity ki qisam durust nahi.');
     }
-    if (title.trim().isEmpty) throw ArgumentError('Tafseel likhna zaroori hai.');
+    if (title.trim().isEmpty)
+      throw ArgumentError('Tafseel likhna zaroori hai.');
     if (quantity != null && (!quantity.isFinite || quantity <= 0)) {
       throw ArgumentError('Quantity zero se zyada honi chahiye.');
     }
@@ -993,7 +1096,8 @@ class PaddyLocalStore {
         limit: 1,
       );
       if (plots.isEmpty) throw StateError('Khet ka record nahi mila.');
-      if (crop.trim().isEmpty) throw ArgumentError('Fasal ka naam zaroori hai.');
+      if (crop.trim().isEmpty)
+        throw ArgumentError('Fasal ka naam zaroori hai.');
       await txn.insert('crop_seasons', {
         'id': id,
         'workspace_id': workspaceId,
@@ -1069,7 +1173,8 @@ class PaddyLocalStore {
           whereArgs: [cropSeasonId, plotId, workspaceId],
           limit: 1,
         );
-        if (crops.isEmpty) throw StateError('Is khet ki fasal ka record nahi mila.');
+        if (crops.isEmpty)
+          throw StateError('Is khet ki fasal ka record nahi mila.');
       }
       await txn.insert('farm_expenses', {
         'id': id,
@@ -1092,16 +1197,20 @@ class PaddyLocalStore {
       whereArgs: [workspaceId],
       orderBy: 'expense_date DESC',
     );
-    return rows.map((row) => FarmExpense(
-      id: row['id']! as String,
-      workspaceId: row['workspace_id']! as String,
-      plotId: row['plot_id']! as String,
-      cropSeasonId: row['crop_season_id'] as String? ?? '',
-      category: row['category']! as String,
-      description: row['description']! as String,
-      amountPaisa: (row['amount_paisa']! as num).toInt(),
-      expenseDate: DateTime.parse(row['expense_date']! as String),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => FarmExpense(
+            id: row['id']! as String,
+            workspaceId: row['workspace_id']! as String,
+            plotId: row['plot_id']! as String,
+            cropSeasonId: row['crop_season_id'] as String? ?? '',
+            category: row['category']! as String,
+            description: row['description']! as String,
+            amountPaisa: (row['amount_paisa']! as num).toInt(),
+            expenseDate: DateTime.parse(row['expense_date']! as String),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<double> totalFarmExpenses(String workspaceId) async {
@@ -1273,13 +1382,17 @@ class PaddyLocalStore {
       whereArgs: [workspaceId, saleId],
       orderBy: 'created_at DESC',
     );
-    return rows.map((row) => PaddyPayment(
-      id: row['id']! as String,
-      saleId: row['sale_id']! as String,
-      customer: row['customer']! as String,
-      amountPaisa: (row['amount_paisa']! as num).toInt(),
-      createdAt: DateTime.parse(row['created_at']! as String),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => PaddyPayment(
+            id: row['id']! as String,
+            saleId: row['sale_id']! as String,
+            customer: row['customer']! as String,
+            amountPaisa: (row['amount_paisa']! as num).toInt(),
+            createdAt: DateTime.parse(row['created_at']! as String),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<void> addSupplierPayment({
@@ -1348,11 +1461,15 @@ class PaddyLocalStore {
         account['paid'] = (row['amount']! as num).toInt();
       }
     }
-    return accounts.values.map((row) => SupplierAccount(
-      supplier: row['name']! as String,
-      purchases: (row['purchases']! as int) / 100,
-      paid: (row['paid']! as int) / 100,
-    )).toList(growable: false);
+    return accounts.values
+        .map(
+          (row) => SupplierAccount(
+            supplier: row['name']! as String,
+            purchases: (row['purchases']! as int) / 100,
+            paid: (row['paid']! as int) / 100,
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<List<SupplierPayment>> supplierPaymentHistory(
@@ -1366,12 +1483,16 @@ class PaddyLocalStore {
       whereArgs: [workspaceId, supplier],
       orderBy: 'created_at DESC',
     );
-    return rows.map((row) => SupplierPayment(
-      id: row['id']! as String,
-      supplier: row['supplier']! as String,
-      amountPaisa: (row['amount_paisa']! as num).toInt(),
-      createdAt: DateTime.parse(row['created_at']! as String),
-    )).toList(growable: false);
+    return rows
+        .map(
+          (row) => SupplierPayment(
+            id: row['id']! as String,
+            supplier: row['supplier']! as String,
+            amountPaisa: (row['amount_paisa']! as num).toInt(),
+            createdAt: DateTime.parse(row['created_at']! as String),
+          ),
+        )
+        .toList(growable: false);
   }
 
   Future<List<PaddySale>> salesForWorkspace(String workspaceId) async {
@@ -1429,14 +1550,16 @@ class PaddyLocalStore {
       final item = totals.putIfAbsent(key, () => {'purchased': 0, 'sold': 0});
       item['sold'] = (row['quantity']! as num).toDouble();
     }
-    return totals.entries.map((entry) {
-      final parts = entry.key.split('::');
-      return PaddyStock(
-        variety: parts[0],
-        unit: parts[1],
-        purchased: entry.value['purchased']!,
-        sold: entry.value['sold']!,
-      );
-    }).toList(growable: false);
+    return totals.entries
+        .map((entry) {
+          final parts = entry.key.split('::');
+          return PaddyStock(
+            variety: parts[0],
+            unit: parts[1],
+            purchased: entry.value['purchased']!,
+            sold: entry.value['sold']!,
+          );
+        })
+        .toList(growable: false);
   }
 }
