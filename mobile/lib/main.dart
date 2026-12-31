@@ -267,6 +267,19 @@ class _MunshiHomeState extends State<MunshiHome> {
                 icon: const Icon(Icons.inventory_2_outlined),
                 label: const Text('Maujooda stock dekhein'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CustomerLedgerPage(
+                      workspaceId: widget.workspaceId,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.menu_book_outlined),
+                label: const Text('Customer khata dekhein'),
+              ),
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _addSale,
@@ -356,6 +369,108 @@ class _MunshiHomeState extends State<MunshiHome> {
       ),
     );
   }
+}
+
+class CustomerLedgerPage extends StatefulWidget {
+  const CustomerLedgerPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<CustomerLedgerPage> createState() => _CustomerLedgerPageState();
+}
+
+class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
+  late Future<List<PaddySale>> _sales;
+  @override
+  void initState() {
+    super.initState();
+    _sales = PaddyLocalStore.instance.salesForWorkspace(widget.workspaceId);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Customer khata')),
+    body: FutureBuilder<List<PaddySale>>(
+      future: _sales,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Customer khata load nahi ho saka.'));
+        }
+        final sales = snapshot.data ?? const <PaddySale>[];
+        final accounts = <String, List<PaddySale>>{};
+        for (final sale in sales) {
+          accounts.putIfAbsent(sale.customer, () => []).add(sale);
+        }
+        if (accounts.isEmpty) {
+          return const Center(child: Text('Abhi kisi customer ka khata nahi bana.'));
+        }
+        final names = accounts.keys.toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final name in names)
+              Builder(
+                builder: (context) {
+                  final entries = accounts[name]!;
+                  final billed = entries.fold<double>(
+                    0, (sum, item) => sum + item.total,
+                  );
+                  final received = entries.fold<double>(
+                    0, (sum, item) => sum + item.paid,
+                  );
+                  final balance = billed - received;
+                  return Card(
+                    child: ExpansionTile(
+                      leading: const CircleAvatar(child: Icon(Icons.person)),
+                      title: Text(name),
+                      subtitle: Text(
+                        'Kul bill Rs ' + billed.toStringAsFixed(2) +
+                        ' · Baqaya Rs ' + balance.toStringAsFixed(2),
+                      ),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Wasool shuda'),
+                                  Text('Rs ' + received.toStringAsFixed(2)),
+                                ],
+                              ),
+                              const Divider(),
+                              for (final entry in entries)
+                                ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  title: Text(entry.variety + ' · ' +
+                                      entry.quantity.toString() + ' ' + entry.unit),
+                                  subtitle: Text(
+                                    'Bill Rs ' + entry.total.toStringAsFixed(2) +
+                                    ' · Paid Rs ' + entry.paid.toStringAsFixed(2),
+                                  ),
+                                  trailing: Text(
+                                    'Rs ' + entry.balance.toStringAsFixed(2),
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 class StockPage extends StatefulWidget {
