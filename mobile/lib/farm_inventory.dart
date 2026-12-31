@@ -76,7 +76,18 @@ class _FarmInventoryEntryState extends State<_FarmInventoryEntry> {
   final _cost = TextEditingController(text: '0');
   final _notes = TextEditingController();
   String _category = 'Seed', _movement = 'in', _unit = 'Bag';
+  String? _cropSeasonId;
+  List<CropSeason> _crops = [];
   bool _saving = false;
+  @override
+  void initState() {
+    super.initState();
+    _loadCrops();
+  }
+  Future<void> _loadCrops() async {
+    final rows = await PaddyLocalStore.instance.cropSeasons(widget.workspaceId);
+    if (mounted) setState(() => _crops = rows);
+  }
   @override
   void dispose() { _name.dispose(); _quantity.dispose(); _cost.dispose(); _notes.dispose(); super.dispose(); }
   String? _positive(String? v) { final n = double.tryParse(v?.trim() ?? ''); return n == null || !n.isFinite || n <= 0 ? 'Zero se zyada quantity likhein' : null; }
@@ -90,6 +101,7 @@ class _FarmInventoryEntryState extends State<_FarmInventoryEntry> {
         itemName: _name.text, category: _category, movement: _movement,
         quantity: double.parse(_quantity.text), unit: _unit, unitCost: double.parse(_cost.text),
         eventDate: DateTime.now(), notes: _notes.text,
+        cropSeasonId: _cropSeasonId ?? '',
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -122,6 +134,19 @@ class _FarmInventoryEntryState extends State<_FarmInventoryEntry> {
       const SizedBox(height: 18),
       FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Save ho raha hai...' : 'Entry save karein')),
       const SizedBox(height: 8),
+      if (_movement == 'out' && _category != 'Other') ...[
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _cropSeasonId,
+          decoration: const InputDecoration(labelText: 'Kis fasal mein istemal hua?', border: OutlineInputBorder()),
+          items: _crops.map((c) => DropdownMenuItem(
+            value: c.id, child: Text('${c.crop} · ${c.plotName} · ${c.season}'))).toList(),
+          onChanged: (v) => setState(() => _cropSeasonId = v),
+          validator: (v) => v == null ? 'Fasal select karein' : null,
+        ),
+        const SizedBox(height: 8),
+        const Text('Istemaal ki cost selected fasal ke expenses mein khud add hogi.', style: TextStyle(fontSize: 12)),
+      ],
       const Text('Stock se zyada istemal ki entry save nahi hogi. Item ka naam aur unit har dafa aik jaisa rakhein.', style: TextStyle(fontSize: 12)),
     ])),
   );
