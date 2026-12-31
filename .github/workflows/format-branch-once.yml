@@ -1,0 +1,34 @@
+name: One-time Dart formatting
+
+on:
+  push:
+    branches: ["feat/google-authenticated-sessions"]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.ref == 'refs/heads/feat/google-authenticated-sessions'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/google-authenticated-sessions
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Format all Dart source and tests
+        working-directory: mobile
+        run: dart format --write lib test
+      - name: Remove one-time formatter and commit formatting
+        run: |
+          git rm .github/workflows/format-branch-once.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          if ! git diff --cached --quiet; then
+            git commit -m "style(mobile): format Flutter source and tests"
+            git push origin HEAD:feat/google-authenticated-sessions
+          fi
