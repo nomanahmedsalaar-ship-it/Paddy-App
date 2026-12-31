@@ -54,6 +54,8 @@ def test_google_login_issues_opaque_token_and_persists_only_digest(monkeypatch):
     )
 
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
     body = response.json()
     assert body["token_type"] == "bearer"
     assert body["user"] == {
