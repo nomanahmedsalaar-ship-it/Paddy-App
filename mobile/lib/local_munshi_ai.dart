@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path_provider/path_provider.dart';
@@ -64,13 +65,8 @@ class LocalMunshiAi {
     if (!await file.exists() || await file.length() < minimumModelBytes) {
       return false;
     }
-    final digest = AccumulatorSink<Digest>();
-    final input = sha256.startChunkedConversion(digest);
-    await for (final chunk in file.openRead()) {
-      input.add(chunk);
-    }
-    input.close();
-    return digest.events.single.toString() == modelSha256;
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString() == modelSha256;
   }
 
   Future<void> _extractBundledModel(File destination) async {
