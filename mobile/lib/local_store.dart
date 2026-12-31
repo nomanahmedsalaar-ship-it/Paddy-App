@@ -201,16 +201,18 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
         await _createPaymentTables(db);
         await _createFarmTables(db);
+        await _createFarmActivityTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
         if (oldVersion < 3) await _createPaymentTables(db);
+        if (oldVersion < 5) await _createFarmActivityTable(db);
         if (oldVersion < 4) {
           await _createPaymentTables(db);
           await _createFarmTables(db);
@@ -303,6 +305,26 @@ class PaddyLocalStore {
     );
   }
 
+  Future<void> _createFarmActivityTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_activities (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        crop_season_id TEXT NOT NULL REFERENCES crop_seasons(id),
+        kind TEXT NOT NULL CHECK (kind IN ('irrigation', 'input', 'harvest')),
+        title TEXT NOT NULL,
+        quantity REAL,
+        unit TEXT NOT NULL DEFAULT '',
+        cost_paisa INTEGER NOT NULL DEFAULT 0 CHECK (cost_paisa >= 0),
+        notes TEXT NOT NULL DEFAULT '',
+        happened_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_activities_workspace_date ON farm_activities(workspace_id, happened_at DESC)',
+    );
+  }
+
   Future<void> _createFarmTables(Database db) async {
     await db.execute('''
       CREATE TABLE farm_plots (
@@ -350,6 +372,59 @@ class PaddyLocalStore {
     ''');
     await db.execute(
       'CREATE INDEX farm_expenses_workspace ON farm_expenses(workspace_id, expense_date DESC)',
+    );
+  }
+
+  Future<void> addFarmActivity({
+    required String id,
+    required String workspaceId,
+    required String cropSeasonId,
+    required String kind,
+    required String title,
+    double? quantity,
+    String unit = '',
+    double cost = 0,
+    String notes = '',
+    required DateTime happenedAt,
+  }) async {
+    if (!['irrigation', 'input', 'harvest'].contains(kind)) {
+      throw ArgumentError('Activity ki qisam durust nahi.');
+    }
+    if (title.trim().isEmpty) throw ArgumentError('Tafseel likhna zaroori hai.');
+    if (quantity != null && (!quantity.isFinite || quantity <= 0)) {
+      throw ArgumentError('Quantity zero se zyada honi chahiye.');
+    }
+    if (!cost.isFinite || cost < 0) throw ArgumentError('Kharcha durust nahi.');
+    final db = await database;
+    final crop = await db.query(
+      'crop_seasons',
+      columns: ['id'],
+      where: 'id = ? AND workspace_id = ?',
+      whereArgs: [cropSeasonId, workspaceId],
+      limit: 1,
+    );
+    if (crop.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
+    await db.insert('farm_activities', {
+      'id': id,
+      'workspace_id': workspaceId,
+      'crop_season_id': cropSeasonId,
+      'kind': kind,
+      'title': title.trim(),
+      'quantity': quantity,
+      'unit': unit,
+      'cost_paisa': (cost * 100).round(),
+      'notes': notes.trim(),
+      'happened_at': happenedAt.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
+  }
+
+  Future<List<Map<String, Object?>>> farmActivities(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery(
+      'SELECT a.*, c.crop, c.plot_name FROM farm_activities a '
+      'JOIN crop_seasons c ON c.id = a.crop_season_id '
+      'WHERE a.workspace_id = ? ORDER BY a.happened_at DESC',
+      [workspaceId],
     );
   }
 
