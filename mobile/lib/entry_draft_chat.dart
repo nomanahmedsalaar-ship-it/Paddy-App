@@ -1,9 +1,5 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
-
+import 'local_munshi_ai.dart';
 import 'voice_input.dart';
 
 class EntryDraftChatPage extends StatefulWidget {
@@ -20,7 +16,6 @@ class EntryDraftChatPage extends StatefulWidget {
 }
 
 class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
-  static const _storage = FlutterSecureStorage();
   final _input = TextEditingController();
   final _messages = <Map<String, String>>[];
   final _draft = <String, String>{};
@@ -62,31 +57,13 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
       _sending = true;
     });
     try {
-      final token = await _storage.read(key: 'paddy_session_token');
-      final server = await _storage.read(key: 'paddy_api_base_url');
-      if (token == null || server == null) {
-        throw StateError('Pehle Google account se sign in karein.');
-      }
-      final history = _messages.length > 16 ? _messages.sublist(_messages.length - 16) : _messages;
-      final response = await http.post(
-        Uri.parse(server).resolve('/munshi/entry-draft'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'entry_type': widget.entryType,
-          'workspace_id': widget.workspaceId,
-          'messages': history,
-        }),
-      ).timeout(const Duration(seconds: 30));
-      if (response.statusCode != 200) {
-        final message = response.statusCode == 503
-            ? 'Munshi AI server par configure nahi hai ya filhal available nahi. Admin ko AI provider setup karna hoga.'
-            : 'Draft conversation complete nahi hui (' + response.statusCode.toString() + ').';
-        throw StateError(message);
-      }
-      final result = jsonDecode(response.body) as Map<String, dynamic>;
+      final history = _messages.length > 16
+          ? _messages.sublist(_messages.length - 16)
+          : _messages;
+      final result = await LocalMunshiAi.instance.createEntryDraft(
+        entryType: widget.entryType,
+        messages: history,
+      );
       final fields = result['fields'] as Map<String, dynamic>? ?? {};
       final nextDraft = <String, String>{};
       for (final key in ['party', 'variety', 'quantity', 'unit', 'rate', 'paid']) {
@@ -141,7 +118,7 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Privacy: AI draft ke liye aapki boli hui / likhi hui entry configured AI provider ko bheji jayegi. Sirf tab use karein jab workspace admin ne provider enable kiya ho.',
+                    'Privacy: Munshi ka model phone par chalega. Aapki baat kisi cloud server ko nahi bheji jayegi. Offline AI ke liye model app ke install package mein hona zaroori hai.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
