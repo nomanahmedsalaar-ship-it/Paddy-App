@@ -201,7 +201,7 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 9,
+      version: 10,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -212,6 +212,7 @@ class PaddyLocalStore {
         await _createFarmSalePaymentTable(db);
         await _createFarmInventoryTable(db);
         await _createFarmTaskTable(db);
+        await _createFarmYieldTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -242,6 +243,7 @@ class PaddyLocalStore {
         }
         if (oldVersion < 8) await _createFarmInventoryTable(db);
         if (oldVersion < 9) await _createFarmTaskTable(db);
+        if (oldVersion < 10) await _createFarmYieldTable(db);
       },
     );
     return _database!;
@@ -328,6 +330,95 @@ class PaddyLocalStore {
         'notes': notes.trim(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
     });
+  }
+
+  Future<void> _createFarmYieldTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_yield_records (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        crop_season_id TEXT NOT NULL,
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        unit TEXT NOT NULL CHECK (unit IN ('Maund', 'Kg', 'Bora')),
+        quality TEXT NOT NULL DEFAULT '',
+        harvested_at TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_yield_workspace_crop ON farm_yield_records(workspace_id, crop_season_id, harvested_at DESC)',
+    );
+  }
+
+  Future<void> addFarmYield({
+    required String id,
+    required String workspaceId,
+    required String cropSeasonId,
+    required double quantity,
+    required String unit,
+    required String quality,
+    required DateTime harvestedAt,
+    required String notes,
+  }) async {
+    if (!quantity.isFinite || quantity <= 0 ||
+        !['Maund', 'Kg', 'Bora'].contains(unit)) {
+      throw ArgumentError('Paidawar ki quantity ya unit durust nahi.');
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      final crop = await txn.query('crop_seasons',
+        columns: ['id'], where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSeasonId, workspaceId], limit: 1);
+      if (crop.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
+      await txn.insert('farm_yield_records', {
+        'id': id, 'workspace_id': workspaceId,
+        'crop_season_id': cropSeasonId, 'quantity': quantity,
+        'unit': unit, 'quality': quality.trim(),
+        'harvested_at': harvestedAt.toUtc().toIso8601String(),
+        'notes': notes.trim(),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+    });
+  }
+
+  Future<List<Map<String, Object?>>> farmYieldRecords(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT y.*, c.crop, c.plot_name, c.season, p.area, p.area_unit
+      FROM farm_yield_records y
+      JOIN crop_seasons c ON c.id = y.crop_season_id AND c.workspace_id = y.workspace_id
+      JOIN farm_plots p ON p.id = c.plot_id AND p.workspace_id = c.workspace_id
+      WHERE y.workspace_id = ?
+      ORDER BY y.harvested_at DESC
+    ''', [workspaceId]);
+  }
+
+  Future<List<Map<String, Object?>>> farmYieldSummary(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT c.id AS crop_season_id, c.crop, c.plot_name, c.season,
+        p.area, p.area_unit, y.unit,
+        SUM(y.quantity) AS total_yield,
+        SUM(y.quantity) / p.area AS yield_per_area,
+        COUNT(y.id) AS harvest_count,
+        COALESCE((SELECT SUM(e.amount_paisa) FROM farm_expenses e
+          WHERE e.workspace_id = c.workspace_id AND e.crop_season_id = c.id), 0)
+        + COALESCE((SELECT SUM(a.cost_paisa) FROM farm_activities a
+          WHERE a.workspace_id = c.workspace_id AND a.crop_season_id = c.id), 0)
+        AS total_cost_paisa,
+        (COALESCE((SELECT SUM(e.amount_paisa) FROM farm_expenses e
+          WHERE e.workspace_id = c.workspace_id AND e.crop_season_id = c.id), 0)
+        + COALESCE((SELECT SUM(a.cost_paisa) FROM farm_activities a
+          WHERE a.workspace_id = c.workspace_id AND a.crop_season_id = c.id), 0))
+        / p.area AS cost_per_area_paisa
+      FROM crop_seasons c
+      JOIN farm_plots p ON p.id = c.plot_id AND p.workspace_id = c.workspace_id
+      LEFT JOIN farm_yield_records y ON y.crop_season_id = c.id AND y.workspace_id = c.workspace_id
+      WHERE c.workspace_id = ?
+      GROUP BY c.id, c.crop, c.plot_name, c.season, p.area, p.area_unit, y.unit
+      ORDER BY c.sowing_date DESC
+    ''', [workspaceId]);
   }
 
   Future<void> _createFarmTaskTable(Database db) async {
