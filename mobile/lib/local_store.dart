@@ -198,6 +198,9 @@ class PaddyLocalStore {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'paddy_app.db'),
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       version: 4,
       onCreate: (db, version) async {
         await _createPurchases(db);
