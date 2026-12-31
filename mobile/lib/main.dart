@@ -223,9 +223,24 @@ class _MunshiHomeState extends State<MunshiHome> {
                 ),
               ),
               const SizedBox(height: 18),
-              const Text('Recent kharid',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Recent kharid',
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PurchaseHistoryPage(
+                          workspaceId: widget.workspaceId,
+                        ),
+                      ),
+                    ),
+                    child: const Text('Tamam dekhein'),
+                  ),
+                ],
+              ),
               if (_loading)
                 const Center(child: CircularProgressIndicator())
               else if (_entries.isEmpty)
@@ -278,6 +293,69 @@ class _MunshiHomeState extends State<MunshiHome> {
       ),
     );
   }
+}
+
+class PurchaseHistoryPage extends StatefulWidget {
+  const PurchaseHistoryPage({super.key, required this.workspaceId});
+  final String workspaceId;
+
+  @override
+  State<PurchaseHistoryPage> createState() => _PurchaseHistoryPageState();
+}
+
+class _PurchaseHistoryPageState extends State<PurchaseHistoryPage> {
+  late Future<List<PaddyPurchase>> _entries;
+
+  @override
+  void initState() {
+    super.initState();
+    _entries = PaddyLocalStore.instance.purchasesForWorkspace(widget.workspaceId);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Kharid ka mukammal record')),
+    body: FutureBuilder<List<PaddyPurchase>>(
+      future: _entries,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Kharid record load nahi ho saka.'));
+        }
+        final entries = snapshot.data ?? const <PaddyPurchase>[];
+        if (entries.isEmpty) {
+          return const Center(child: Text('Abhi koi kharid record nahi hui.'));
+        }
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: entries.length,
+          itemBuilder: (context, index) {
+            final entry = entries[index];
+            final date = entry.createdAt.toLocal();
+            final dateLabel = date.day.toString().padLeft(2, '0') + '/' +
+                date.month.toString().padLeft(2, '0') + '/' + date.year.toString();
+            return Card(
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.grass)),
+                title: Text(entry.supplier),
+                subtitle: Text(
+                  entry.variety + ' · ' + entry.quantity.toString() + ' ' +
+                  entry.unit + '\n' + dateLabel,
+                ),
+                isThreeLine: true,
+                trailing: Text(
+                  'Rs ' + entry.total.toStringAsFixed(2),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
 }
 
 class _MetricCard extends StatelessWidget {
