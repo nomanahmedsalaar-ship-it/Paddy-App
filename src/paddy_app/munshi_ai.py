@@ -51,7 +51,7 @@ def _request_json(url: str, api_key: str, payload: dict) -> dict:
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {api_key}",
+            **({"Authorization": f"Bearer {api_key}"} if api_key else {}),
         },
         method="POST",
     )
