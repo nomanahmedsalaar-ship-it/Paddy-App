@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from paddy_app import __version__
@@ -79,7 +79,9 @@ def readiness() -> dict[str, str]:
 
 
 @app.post("/auth/google", tags=["authentication"])
-def google_login(payload: GoogleLoginRequest) -> dict[str, object]:
+def google_login(
+    payload: GoogleLoginRequest, response: Response
+) -> dict[str, object]:
     """Verify Google, provision/reuse its stable identity, and issue a session."""
     try:
         identity = verify_google_id_token(payload.credential)
@@ -122,6 +124,8 @@ def google_login(payload: GoogleLoginRequest) -> dict[str, object]:
             status_code=503, detail="Authentication service unavailable"
         ) from exc
 
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     return {
         "access_token": raw_session,
         "token_type": "bearer",
