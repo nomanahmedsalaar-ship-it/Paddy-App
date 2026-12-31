@@ -201,7 +201,7 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 7,
+      version: 8,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -210,6 +210,7 @@ class PaddyLocalStore {
         await _createFarmActivityTable(db);
         await _createFarmSaleTable(db);
         await _createFarmSalePaymentTable(db);
+        await _createFarmInventoryTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -238,9 +239,93 @@ class PaddyLocalStore {
             FROM farm_crop_sales WHERE paid_paisa > 0
           ''');
         }
+        if (oldVersion < 8) await _createFarmInventoryTable(db);
       },
     );
     return _database!;
+  }
+
+  Future<void> _createFarmInventoryTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_inventory_events (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        item_name TEXT NOT NULL,
+        category TEXT NOT NULL CHECK (category IN ('Seed', 'Fertilizer', 'Spray', 'Other')),
+        movement TEXT NOT NULL CHECK (movement IN ('in', 'out')),
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        unit TEXT NOT NULL,
+        unit_cost_paisa INTEGER NOT NULL DEFAULT 0 CHECK (unit_cost_paisa >= 0),
+        event_date TEXT NOT NULL,
+        notes TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_inventory_workspace_item ON farm_inventory_events(workspace_id, item_name, event_date DESC)',
+    );
+  }
+
+  Future<List<Map<String, Object?>>> farmInventory(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT item_name, category, unit,
+        SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END) AS available,
+        SUM(CASE WHEN movement = 'in' THEN quantity ELSE 0 END) AS total_in,
+        SUM(CASE WHEN movement = 'out' THEN quantity ELSE 0 END) AS total_out
+      FROM farm_inventory_events
+      WHERE workspace_id = ?
+      GROUP BY lower(trim(item_name)), category, unit
+      ORDER BY category, item_name COLLATE NOCASE
+    ''', [workspaceId]);
+  }
+
+  Future<List<Map<String, Object?>>> farmInventoryHistory(String workspaceId) async {
+    final db = await database;
+    return db.query('farm_inventory_events',
+      where: 'workspace_id = ?', whereArgs: [workspaceId],
+      orderBy: 'event_date DESC');
+  }
+
+  Future<void> addFarmInventoryMovement({
+    required String id,
+    required String workspaceId,
+    required String itemName,
+    required String category,
+    required String movement,
+    required double quantity,
+    required String unit,
+    required double unitCost,
+    required DateTime eventDate,
+    required String notes,
+  }) async {
+    final name = itemName.trim();
+    if (name.isEmpty || !quantity.isFinite || quantity <= 0 ||
+        !unitCost.isFinite || unitCost < 0 ||
+        !['Seed', 'Fertilizer', 'Spray', 'Other'].contains(category) ||
+        !['in', 'out'].contains(movement) || unit.trim().isEmpty) {
+      throw ArgumentError('Inventory ki maloomat durust nahi.');
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      if (movement == 'out') {
+        final rows = await txn.rawQuery('''
+          SELECT COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END), 0) AS available
+          FROM farm_inventory_events
+          WHERE workspace_id = ? AND lower(trim(item_name)) = lower(trim(?)) AND unit = ?
+        ''', [workspaceId, name, unit]);
+        final available = (rows.single['available'] as num).toDouble();
+        if (quantity > available + 0.0000001) {
+          throw StateError('Stock kam hai. Available: $available $unit');
+        }
+      }
+      await txn.insert('farm_inventory_events', {
+        'id': id, 'workspace_id': workspaceId, 'item_name': name,
+        'category': category, 'movement': movement, 'quantity': quantity,
+        'unit': unit, 'unit_cost_paisa': (unitCost * 100).round(),
+        'event_date': eventDate.toUtc().toIso8601String(),
+        'notes': notes.trim(),
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+    });
   }
 
   Future<void> _createPurchases(Database db) async {
