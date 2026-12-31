@@ -58,7 +58,7 @@ class _FarmDetailedReportPageState extends State<FarmDetailedReportPage> {
         (activity / 100).toStringAsFixed(2), ((sales - direct - activity) / 100).toStringAsFixed(2)
       ].join(','));
     }
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('CSV report copy ho gayi. Excel mein paste kar sakte hain.')));
   }
