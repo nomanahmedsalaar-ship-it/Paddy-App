@@ -46,9 +46,9 @@ class _EntryDraftChatPageState extends State<EntryDraftChatPage> {
         ?? RegExp(r'(\d+(?:\.\d+)?)\s*(?:rupay|rupees|rs)\s*(?:rate|per|par)', caseSensitive: false).firstMatch(text);
     if (rate != null) _draft['rate'] = rate.group(1)!;
     if (widget.entryType == 'sale') {
-      final paid = RegExp(r'(?:wasool|mila|paid|advance|jama)\s*(?:kiye|ki|hua|huay|rs|rupay)?\s*(\d+(?:\.\d+)?)', caseSensitive: false).firstMatch(text);
+      final paid = RegExp(r'(?:wasool|mila|paid|advance|jama)\\s*(?:kiye|ki|hua|huay|rs|rupay)?\\s*(\\d+(?:\\.\\d+)?)', caseSensitive: false).firstMatch(text)
+          ?? RegExp(r'(\\d+(?:\\.\\d+)?)\\s*(?:wasool|mila|paid|advance|jama)', caseSensitive: false).firstMatch(text);
       if (paid != null) _draft['paid'] = paid.group(1)!;
-      _draft.putIfAbsent('paid', () => '0');
     }
     final partyPattern = widget.entryType == 'purchase'
         ? RegExp(r'^(.+?)\s+(?:se|say)\b', caseSensitive: false)
