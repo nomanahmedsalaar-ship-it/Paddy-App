@@ -409,7 +409,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
     if (q == null || r == null || !q.isFinite || !r.isFinite || q <= 0 || r < 0) {
       return null;
     }
-    return q * r;
+    return (q * r * 100).round() / 100;
   }
 
   @override
@@ -440,7 +440,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
     if (!_formKey.currentState!.validate()) return;
     final quantity = double.parse(_quantity.text.trim());
     final rate = double.parse(_rate.text.trim());
-    final total = quantity * rate;
+    final total = (quantity * rate * 100).round() / 100;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
