@@ -31,8 +31,8 @@ class PaddyPurchase {
     variety: map['variety']! as String,
     quantity: (map['quantity']! as num).toDouble(),
     unit: map['unit']! as String,
-    rate: (map['rate']! as num).toDouble(),
-    total: (map['total']! as num).toDouble(),
+    rate: (map['rate_paisa']! as num).toInt() / 100,
+    total: (map['total_paisa']! as num).toInt() / 100,
     createdAt: DateTime.parse(map['created_at']! as String),
   );
 }
@@ -59,8 +59,8 @@ class PaddyLocalStore {
             variety TEXT NOT NULL,
             quantity REAL NOT NULL CHECK (quantity > 0),
             unit TEXT NOT NULL CHECK (unit IN ('Maund', 'Kg', 'Bora')),
-            rate REAL NOT NULL CHECK (rate >= 0),
-            total REAL NOT NULL CHECK (total >= 0),
+            rate_paisa INTEGER NOT NULL CHECK (rate_paisa >= 0),
+            total_paisa INTEGER NOT NULL CHECK (total_paisa >= 0),
             created_at TEXT NOT NULL,
             sync_status TEXT NOT NULL DEFAULT 'pending'
               CHECK (sync_status IN ('pending', 'synced', 'failed'))
@@ -95,8 +95,8 @@ class PaddyLocalStore {
       'variety': variety.trim(),
       'quantity': quantity,
       'unit': unit,
-      'rate': rate,
-      'total': total,
+      'rate_paisa': (rate * 100).round(),
+      'total_paisa': (total * 100).round(),
       'created_at': createdAt.toUtc().toIso8601String(),
       'sync_status': 'pending',
     }, conflictAlgorithm: ConflictAlgorithm.abort);
@@ -116,10 +116,10 @@ class PaddyLocalStore {
   Future<double> totalPurchases(String workspaceId) async {
     final db = await database;
     final rows = await db.rawQuery(
-      'SELECT COALESCE(SUM(total), 0) AS amount '
+      'SELECT COALESCE(SUM(total_paisa), 0) AS amount '
       'FROM purchases WHERE workspace_id = ?',
       [workspaceId],
     );
-    return (rows.single['amount']! as num).toDouble();
+    return (rows.single['amount']! as num).toInt() / 100;
   }
 }
