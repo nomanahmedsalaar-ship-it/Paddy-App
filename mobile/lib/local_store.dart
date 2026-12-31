@@ -201,7 +201,7 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 10,
+      version: 11,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -213,6 +213,7 @@ class PaddyLocalStore {
         await _createFarmInventoryTable(db);
         await _createFarmTaskTable(db);
         await _createFarmYieldTable(db);
+        await _upgradeFarmInventoryCropLink(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -244,6 +245,7 @@ class PaddyLocalStore {
         if (oldVersion < 8) await _createFarmInventoryTable(db);
         if (oldVersion < 9) await _createFarmTaskTable(db);
         if (oldVersion < 10) await _createFarmYieldTable(db);
+        if (oldVersion < 11) await _upgradeFarmInventoryCropLink(db);
       },
     );
     return _database!;
@@ -301,6 +303,7 @@ class PaddyLocalStore {
     required double unitCost,
     required DateTime eventDate,
     required String notes,
+    String cropSeasonId = '',
   }) async {
     final name = itemName.trim();
     if (name.isEmpty || !quantity.isFinite || quantity <= 0 ||
@@ -309,11 +312,23 @@ class PaddyLocalStore {
         !['in', 'out'].contains(movement) || unit.trim().isEmpty) {
       throw ArgumentError('Inventory ki maloomat durust nahi.');
     }
+    if (movement == 'out' && category != 'Other' && cropSeasonId.isEmpty) {
+      throw ArgumentError('Istemaal ko fasal ke saath link karein.');
+    }
     final db = await database;
     await db.transaction((txn) async {
+      if (cropSeasonId.isNotEmpty) {
+        final crops = await txn.query('crop_seasons',
+          columns: ['id'], where: 'id = ? AND workspace_id = ?',
+          whereArgs: [cropSeasonId, workspaceId], limit: 1);
+        if (crops.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
+      }
+      var effectiveUnitCost = unitCost;
       if (movement == 'out') {
         final rows = await txn.rawQuery('''
-          SELECT COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END), 0) AS available
+          SELECT COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE -quantity END), 0) AS available,
+            COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity * unit_cost_paisa ELSE 0 END), 0) AS purchase_value,
+            COALESCE(SUM(CASE WHEN movement = 'in' THEN quantity ELSE 0 END), 0) AS purchased_quantity
           FROM farm_inventory_events
           WHERE workspace_id = ? AND lower(trim(item_name)) = lower(trim(?)) AND unit = ?
         ''', [workspaceId, name, unit]);
@@ -321,15 +336,40 @@ class PaddyLocalStore {
         if (quantity > available + 0.0000001) {
           throw StateError('Stock kam hai. Available: $available $unit');
         }
+        if (effectiveUnitCost == 0) {
+          final bought = (rows.single['purchased_quantity'] as num).toDouble();
+          if (bought > 0) {
+            effectiveUnitCost = (rows.single['purchase_value'] as num).toDouble() / bought / 100;
+          }
+        }
       }
+      final costPaisa = (quantity * effectiveUnitCost * 100).round();
       await txn.insert('farm_inventory_events', {
         'id': id, 'workspace_id': workspaceId, 'item_name': name,
         'category': category, 'movement': movement, 'quantity': quantity,
-        'unit': unit, 'unit_cost_paisa': (unitCost * 100).round(),
+        'unit': unit, 'unit_cost_paisa': (effectiveUnitCost * 100).round(),
         'event_date': eventDate.toUtc().toIso8601String(),
-        'notes': notes.trim(),
+        'notes': notes.trim(), 'crop_season_id': cropSeasonId.isEmpty ? null : cropSeasonId,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+      if (movement == 'out' && cropSeasonId.isNotEmpty &&
+          ['Seed', 'Fertilizer', 'Spray'].contains(category)) {
+        await txn.insert('farm_activities', {
+          'id': '$id-usage', 'workspace_id': workspaceId,
+          'crop_season_id': cropSeasonId, 'kind': 'input',
+          'title': '$name istemal', 'quantity': quantity, 'unit': unit,
+          'cost_paisa': costPaisa,
+          'notes': notes.trim().isEmpty ? 'Inventory se $category istemal' : notes.trim(),
+          'happened_at': eventDate.toUtc().toIso8601String(),
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
+      }
     });
+  }
+
+  Future<void> _upgradeFarmInventoryCropLink(Database db) async {
+    await db.execute('ALTER TABLE farm_inventory_events ADD COLUMN crop_season_id TEXT');
+    await db.execute(
+      'CREATE INDEX farm_inventory_crop_usage ON farm_inventory_events(workspace_id, crop_season_id, event_date DESC)',
+    );
   }
 
   Future<void> _createFarmYieldTable(Database db) async {
