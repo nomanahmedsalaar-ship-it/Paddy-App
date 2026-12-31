@@ -27,3 +27,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/
+
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
