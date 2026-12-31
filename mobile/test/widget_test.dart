@@ -74,7 +74,9 @@ void main() {
     final auth = PaddyAuthService();
     addTearDown(auth.dispose);
     await tester.pumpWidget(
-      MaterialApp(home: LoginPage(auth: auth, onSignedIn: (_) {})),
+      MaterialApp(
+        home: LoginPage(auth: auth, onSignedIn: (_) {}),
+      ),
     );
     expect(find.text('Paddy App'), findsOneWidget);
     expect(find.text('Google se Sign Up / Login'), findsOneWidget);
