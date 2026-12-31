@@ -33,7 +33,7 @@ class _FarmYieldPageState extends State<FarmYieldPage> {
     if (saved == true) await _load();
   }
   int _int(Object? v) => (v as num?)?.toInt() ?? 0;
-  String _qty(Object? v) => ((v as num?) ?? 0).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+
+  String _qty(Object? v) => ((v as num?) ?? 0).toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Paidawar aur per-acre hisaab')),
