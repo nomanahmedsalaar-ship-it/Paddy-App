@@ -64,6 +64,44 @@ class PaddySale {
   );
 }
 
+class PaddyPayment {
+  const PaddyPayment({
+    required this.id,
+    required this.saleId,
+    required this.customer,
+    required this.amountPaisa,
+    required this.createdAt,
+  });
+  final String id, saleId, customer;
+  final int amountPaisa;
+  final DateTime createdAt;
+  double get amount => amountPaisa / 100;
+}
+
+class SupplierPayment {
+  const SupplierPayment({
+    required this.id,
+    required this.supplier,
+    required this.amountPaisa,
+    required this.createdAt,
+  });
+  final String id, supplier;
+  final int amountPaisa;
+  final DateTime createdAt;
+  double get amount => amountPaisa / 100;
+}
+
+class SupplierAccount {
+  const SupplierAccount({
+    required this.supplier,
+    required this.purchases,
+    required this.paid,
+  });
+  final String supplier;
+  final double purchases, paid;
+  double get balance => purchases - paid;
+}
+
 class PaddyStock {
   const PaddyStock({
     required this.variety,
@@ -86,7 +124,7 @@ class PaddyLocalStore {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'paddy_app.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
@@ -138,6 +176,38 @@ class PaddyLocalStore {
     ''');
     await db.execute(
       'CREATE INDEX sales_workspace_date ON sales(workspace_id, created_at DESC)',
+    );
+  }
+
+  Future<void> _createPaymentTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE sale_payments (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL REFERENCES sales(id),
+        customer TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+        created_at TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (sync_status IN ('pending', 'synced', 'failed'))
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX sale_payments_sale ON sale_payments(workspace_id, sale_id, created_at)',
+    );
+    await db.execute('''
+      CREATE TABLE supplier_payments (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        supplier TEXT NOT NULL,
+        amount_paisa INTEGER NOT NULL CHECK (amount_paisa > 0),
+        created_at TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (sync_status IN ('pending', 'synced', 'failed'))
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX supplier_payments_name ON supplier_payments(workspace_id, supplier, created_at)',
     );
   }
 
@@ -233,6 +303,161 @@ class PaddyLocalStore {
         'sync_status': 'pending',
       }, conflictAlgorithm: ConflictAlgorithm.abort);
     });
+  }
+
+  Future<void> receiveCustomerPayment({
+    required String id,
+    required String workspaceId,
+    required String saleId,
+    required double amount,
+    required DateTime createdAt,
+  }) async {
+    final paisa = (amount * 100).round();
+    if (paisa <= 0) throw ArgumentError('Payment zero se zyada honi chahiye.');
+    final db = await database;
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'sales',
+        columns: ['customer', 'total_paisa', 'paid_paisa'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [saleId, workspaceId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw StateError('Sale record nahi mila.');
+      final row = rows.single;
+      final total = (row['total_paisa']! as num).toInt();
+      final paid = (row['paid_paisa']! as num).toInt();
+      if (paisa > total - paid) {
+        throw StateError('Payment baqaya raqam se zyada nahi ho sakti.');
+      }
+      await txn.insert('sale_payments', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'sale_id': saleId,
+        'customer': row['customer'],
+        'amount_paisa': paisa,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'sync_status': 'pending',
+      });
+      await txn.update(
+        'sales',
+        {'paid_paisa': paid + paisa},
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [saleId, workspaceId],
+      );
+    });
+  }
+
+  Future<List<PaddyPayment>> paymentsForSale(
+    String workspaceId,
+    String saleId,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'sale_payments',
+      where: 'workspace_id = ? AND sale_id = ?',
+      whereArgs: [workspaceId, saleId],
+      orderBy: 'created_at DESC',
+    );
+    return rows.map((row) => PaddyPayment(
+      id: row['id']! as String,
+      saleId: row['sale_id']! as String,
+      customer: row['customer']! as String,
+      amountPaisa: (row['amount_paisa']! as num).toInt(),
+      createdAt: DateTime.parse(row['created_at']! as String),
+    )).toList(growable: false);
+  }
+
+  Future<void> addSupplierPayment({
+    required String id,
+    required String workspaceId,
+    required String supplier,
+    required double amount,
+    required DateTime createdAt,
+  }) async {
+    final paisa = (amount * 100).round();
+    if (paisa <= 0) throw ArgumentError('Payment zero se zyada honi chahiye.');
+    final db = await database;
+    await db.transaction((txn) async {
+      final purchases = await txn.rawQuery(
+        'SELECT COALESCE(SUM(total_paisa), 0) AS amount FROM purchases '
+        'WHERE workspace_id = ? AND lower(trim(supplier)) = lower(trim(?))',
+        [workspaceId, supplier.trim()],
+      );
+      final payments = await txn.rawQuery(
+        'SELECT COALESCE(SUM(amount_paisa), 0) AS amount FROM supplier_payments '
+        'WHERE workspace_id = ? AND lower(trim(supplier)) = lower(trim(?))',
+        [workspaceId, supplier.trim()],
+      );
+      final outstanding =
+          (purchases.single['amount']! as num).toInt() -
+          (payments.single['amount']! as num).toInt();
+      if (paisa > outstanding) {
+        throw StateError('Payment supplier ke baqaya se zyada nahi ho sakti.');
+      }
+      await txn.insert('supplier_payments', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'supplier': supplier.trim(),
+        'amount_paisa': paisa,
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'sync_status': 'pending',
+      });
+    });
+  }
+
+  Future<List<SupplierAccount>> supplierAccounts(String workspaceId) async {
+    final db = await database;
+    final purchases = await db.rawQuery(
+      'SELECT supplier, SUM(total_paisa) AS amount FROM purchases '
+      'WHERE workspace_id = ? GROUP BY lower(trim(supplier))',
+      [workspaceId],
+    );
+    final payments = await db.rawQuery(
+      'SELECT supplier, SUM(amount_paisa) AS amount FROM supplier_payments '
+      'WHERE workspace_id = ? GROUP BY lower(trim(supplier))',
+      [workspaceId],
+    );
+    final accounts = <String, Map<String, Object>>{};
+    for (final row in purchases) {
+      final name = row['supplier']! as String;
+      accounts[name.toLowerCase().trim()] = {
+        'name': name,
+        'purchases': (row['amount']! as num).toInt(),
+        'paid': 0,
+      };
+    }
+    for (final row in payments) {
+      final name = (row['supplier']! as String).toLowerCase().trim();
+      final account = accounts[name];
+      if (account != null) {
+        account['paid'] = (row['amount']! as num).toInt();
+      }
+    }
+    return accounts.values.map((row) => SupplierAccount(
+      supplier: row['name']! as String,
+      purchases: (row['purchases']! as int) / 100,
+      paid: (row['paid']! as int) / 100,
+    )).toList(growable: false);
+  }
+
+  Future<List<SupplierPayment>> supplierPaymentHistory(
+    String workspaceId,
+    String supplier,
+  ) async {
+    final db = await database;
+    final rows = await db.query(
+      'supplier_payments',
+      where: 'workspace_id = ? AND lower(trim(supplier)) = lower(trim(?))',
+      whereArgs: [workspaceId, supplier],
+      orderBy: 'created_at DESC',
+    );
+    return rows.map((row) => SupplierPayment(
+      id: row['id']! as String,
+      supplier: row['supplier']! as String,
+      amountPaisa: (row['amount_paisa']! as num).toInt(),
+      createdAt: DateTime.parse(row['created_at']! as String),
+    )).toList(growable: false);
   }
 
   Future<List<PaddySale>> salesForWorkspace(String workspaceId) async {
