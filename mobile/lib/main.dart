@@ -5,6 +5,7 @@ import 'local_store.dart';
 import 'farm_activity.dart';
 import 'farm_sales.dart';
 import 'farm_inventory.dart';
+import 'farm_tasks.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -304,6 +305,12 @@ class _FarmerDashboardPageState extends State<FarmerDashboardPage> {
             ),
             icon: const Icon(Icons.water_drop_outlined),
             label: const Text('Aabpashi, khaad/spray aur katai record karein'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _openEntry(FarmTasksPage(workspaceId: widget.workspaceId)),
+            icon: const Icon(Icons.event_note_outlined),
+            label: const Text('Fasal schedule aur reminders'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
