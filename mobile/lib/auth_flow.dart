@@ -44,13 +44,17 @@ class PaddyAuthService {
       throw const FormatException('Server address durust nahi.');
     }
     if (uri.scheme != 'https' && uri.scheme != 'http') {
-      throw const FormatException('Server address HTTPS ya local HTTP hona chahiye.');
+      throw const FormatException(
+        'Server address HTTPS ya local HTTP hona chahiye.',
+      );
     }
     if (uri.scheme == 'http' && !_isPrivateHost(uri.host)) {
       throw const FormatException('Public server ke liye HTTPS zaroori hai.');
     }
     if (uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
-      throw const FormatException('Server address mein extra details nahi honi chahiye.');
+      throw const FormatException(
+        'Server address mein extra details nahi honi chahiye.',
+      );
     }
     return uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
   }
@@ -277,7 +281,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _serverController = TextEditingController(text: 'http://192.168.1.3:8000');
+  final _serverController = TextEditingController(
+    text: 'http://192.168.1.3:8000',
+  );
   bool _busy = false;
   String? _error;
 
