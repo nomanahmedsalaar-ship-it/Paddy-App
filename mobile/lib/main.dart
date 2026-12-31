@@ -967,7 +967,6 @@ class _MunshiHomeState extends State<MunshiHome> {
   double _total = 0;
   double _salesTotal = 0;
   double _receivables = 0;
-  List<PaddyStock> _stock = [];
   bool _loading = true;
 
   @override
@@ -982,14 +981,12 @@ class _MunshiHomeState extends State<MunshiHome> {
     final total = await store.totalPurchases(widget.workspaceId);
     final sales = await store.totalSales(widget.workspaceId);
     final receivables = await store.totalReceivables(widget.workspaceId);
-    final stock = await store.stockForWorkspace(widget.workspaceId);
     if (!mounted) return;
     setState(() {
       _entries = entries;
       _total = total;
       _salesTotal = sales;
       _receivables = receivables;
-      _stock = stock;
       _loading = false;
     });
   }
