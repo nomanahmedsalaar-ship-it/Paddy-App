@@ -51,7 +51,7 @@ class _FarmYieldPageState extends State<FarmYieldPage> {
         for (final row in _records) Card(child: ListTile(
           leading: const CircleAvatar(child: Icon(Icons.scale_outlined)),
           title: Text('${_qty(row['quantity'])} ${row['unit']} · ${row['crop']}'),
-          subtitle: Text('${row['plot_name']} · ${row['season']} · ${(row['harvested_at'] as String).substring(0, 10)}${(row['quality'] as String).isEmpty ? '' : ' · ${row['quality']}'}${(row['notes'] as String).isEmpty ? '' : '\\n${row['notes']}'}'),
+          subtitle: Text('${row['plot_name']} · ${row['season']} · ${(row['harvested_at'] as String).substring(0, 10)}${(row['quality'] as String).isEmpty ? '' : ' · ${row['quality']}'}${(row['notes'] as String).isEmpty ? '' : '\n${row['notes']}'}'),
         )),
       ])),
   );
