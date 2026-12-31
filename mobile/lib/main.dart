@@ -1,6 +1,7 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
-
 import 'auth_flow.dart';
+import 'local_store.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,135 +10,100 @@ void main() {
 
 class PaddyApp extends StatelessWidget {
   const PaddyApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Paddy App — Digital Munshi',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF246B45)),
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-      ),
-      home: AuthGate(
-        homeBuilder: (context, onLogout, workspaces) =>
-            WorkspacePage(onLogout: onLogout, workspaces: workspaces),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Paddy App — Digital Munshi',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF246B45)),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xFFF7F8F5),
+    ),
+    home: AuthGate(
+      homeBuilder: (context, logout, workspaces) =>
+          WorkspacePage(onLogout: logout, workspaces: workspaces),
+    ),
+  );
 }
 
 class WorkspacePage extends StatelessWidget {
   const WorkspacePage({this.onLogout, this.workspaces = const [], super.key});
-
   final Future<void> Function()? onLogout;
   final List<Map<String, dynamic>> workspaces;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Paddy App'),
-        centerTitle: false,
-        actions: [
-          if (onLogout != null)
-            IconButton(
-              tooltip: 'Logout',
-              onPressed: onLogout,
-              icon: const Icon(Icons.logout),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 12),
-              const Text(
-                'Digital Munshi',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Apna kaam asaan alfaaz mein record karein.',
-                style: TextStyle(fontSize: 18),
-              ),
-              const SizedBox(height: 28),
-              if (workspaces.isEmpty && onLogout == null) ...[
-                _WorkspaceCard(
-                  title: 'Tijarat / Trader',
-                  subtitle: 'Kharid, farokht, stock aur hisaab',
-                  icon: Icons.storefront,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const MunshiHome(workspace: 'Trader'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _WorkspaceCard(
-                  title: 'Zaraat / Farmer',
-                  subtitle: 'Zameen, fasal, pani aur kharcha',
-                  icon: Icons.agriculture,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const MunshiHome(workspace: 'Farmer'),
-                    ),
-                  ),
-                ),
-              ] else if (workspaces.isEmpty) ...[
-                const Text(
-                  'Is account ke liye koi active workspace nahi mila. Dobara login karein ya administrator se rabta karein.',
-                  textAlign: TextAlign.center,
-                ),
-              ] else ...[
-                for (final workspace in workspaces)
-                  Builder(
-                    builder: (context) {
-                      final name = workspace['name'] as String? ?? 'Workspace';
-                      final type =
-                          workspace['workspace_type'] as String? ?? 'mixed';
-                      final role = workspace['role'] as String? ?? 'member';
-                      final displayType = switch (type) {
-                        'farmer' => 'Farmer',
-                        'trader' => 'Trader',
-                        _ => 'Mixed',
-                      };
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _WorkspaceCard(
-                          title: name,
-                          subtitle: '$displayType · $role',
-                          icon: type == 'trader'
-                              ? Icons.storefront
-                              : Icons.agriculture,
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => MunshiHome(
-                                workspace: displayType,
-                                workspaceName: name,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-              const Spacer(),
-              const Text(
-                'Preview mode: cloud sync aur permanent ledger abhi tayyar nahi.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54, fontSize: 13),
-              ),
-            ],
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Paddy App'),
+      actions: [
+        if (onLogout != null)
+          IconButton(onPressed: onLogout, icon: const Icon(Icons.logout)),
+      ],
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text('Digital Munshi',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('Apna kharid, farokht aur khet ka hisaab aik jagah rakhein.'),
+        const SizedBox(height: 24),
+        if (workspaces.isEmpty && onLogout == null) ...[
+          _WorkspaceCard(
+            title: 'Tijarat / Trader',
+            subtitle: 'Kharid, farokht, stock aur hisaab',
+            icon: Icons.storefront,
+            onTap: () => _open(context, 'Trader', 'preview-trader'),
           ),
+          _WorkspaceCard(
+            title: 'Zaraat / Farmer',
+            subtitle: 'Zameen, fasal, pani aur kharcha',
+            icon: Icons.agriculture,
+            onTap: () => _open(context, 'Farmer', 'preview-farmer'),
+          ),
+        ] else if (workspaces.isEmpty)
+          const Text(
+            'Is account ke liye koi active workspace nahi mila.',
+            textAlign: TextAlign.center,
+          )
+        else
+          for (final w in workspaces)
+            _WorkspaceCard(
+              title: w['name'] as String? ?? 'Workspace',
+              subtitle: (w['workspace_type'] as String? ?? 'mixed') +
+                  ' · ' + (w['role'] as String? ?? 'member'),
+              icon: w['workspace_type'] == 'trader'
+                  ? Icons.storefront
+                  : Icons.agriculture,
+              onTap: () => _open(
+                context,
+                switch (w['workspace_type']) {
+                  'trader' => 'Trader',
+                  'farmer' => 'Farmer',
+                  _ => 'Mixed',
+                },
+                w['id'] as String? ?? '',
+                w['name'] as String?,
+              ),
+            ),
+        const SizedBox(height: 24),
+        const Text(
+          'Offline mode: entries phone par save hoti hain. Cloud sync baad mein connect hoga.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.black54, fontSize: 13),
+        ),
+      ],
+    ),
+  );
+
+  void _open(BuildContext context, String type, String id, [String? name]) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MunshiHome(
+          workspace: type,
+          workspaceId: id,
+          workspaceName: name,
         ),
       ),
     );
@@ -151,134 +117,161 @@ class _WorkspaceCard extends StatelessWidget {
     required this.icon,
     required this.onTap,
   });
-
   final String title;
   final String subtitle;
   final IconData icon;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) => Card(
     clipBehavior: Clip.antiAlias,
-    child: InkWell(
+    child: ListTile(
+      contentPadding: const EdgeInsets.all(18),
+      leading: Icon(icon, size: 38),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Row(
-          children: [
-            Icon(icon, size: 42, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(width: 18),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(subtitle, style: const TextStyle(fontSize: 15)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      ),
     ),
   );
 }
 
-class MunshiHome extends StatelessWidget {
-  const MunshiHome({super.key, required this.workspace, this.workspaceName});
-
+class MunshiHome extends StatefulWidget {
+  const MunshiHome({
+    super.key,
+    required this.workspace,
+    required this.workspaceId,
+    this.workspaceName,
+  });
   final String workspace;
+  final String workspaceId;
   final String? workspaceName;
+  @override
+  State<MunshiHome> createState() => _MunshiHomeState();
+}
+
+class _MunshiHomeState extends State<MunshiHome> {
+  List<PaddyPurchase> _entries = [];
+  double _total = 0;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final store = PaddyLocalStore.instance;
+    final entries = await store.purchasesForWorkspace(widget.workspaceId);
+    final total = await store.totalPurchases(widget.workspaceId);
+    if (!mounted) return;
+    setState(() {
+      _entries = entries;
+      _total = total;
+      _loading = false;
+    });
+  }
+
+  Future<void> _addPurchase() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PurchaseEntryPage(workspaceId: widget.workspaceId),
+      ),
+    );
+    if (saved == true) await _load();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final traderActions = [
-      'Nayi kharid',
-      'Nayi farokht',
-      'Payment',
-      'Stock dekhein',
-      'Khata',
-    ];
-    final farmerActions = [
-      'Naya khet',
-      'Fasal diary',
-      'Pani / Aabpashi',
-      'Kharcha',
-      'Paidawar',
-    ];
-    final actions = workspace == 'Trader'
-        ? traderActions
-        : workspace == 'Mixed'
-        ? [...traderActions, ...farmerActions]
-        : farmerActions;
+    final trader = widget.workspace != 'Farmer';
     return Scaffold(
-      appBar: AppBar(
-        title: Text(workspaceName ?? '$workspace — Digital Munshi'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      appBar: AppBar(title: Text(widget.workspaceName ?? widget.workspace)),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(18),
           children: [
-            const Text(
-              'Aaj aap kya karna chahte hain?',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 18),
-            Expanded(
-              child: ListView.separated(
-                itemCount: actions.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) => SizedBox(
-                  height: 68,
-                  child: OutlinedButton(
-                    onPressed: workspace != 'Farmer' && index == 0
-                        ? () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const PurchaseEntryPage(),
-                            ),
-                          )
-                        : () => ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Yeh feature abhi tayyar ho raha hai.',
-                              ),
-                            ),
-                          ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        actions[index],
-                        style: const TextStyle(fontSize: 18),
+            const Text('Aaj ka hisaab',
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                child: _MetricCard(
+                  label: 'Kharid ka total',
+                  value: _loading ? '...' : 'Rs ' + _total.toStringAsFixed(0),
+                  icon: Icons.shopping_bag_outlined,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _MetricCard(
+                  label: 'Kharid entries',
+                  value: _loading ? '...' : _entries.length.toString(),
+                  icon: Icons.receipt_long,
+                ),
+              ),
+            ]),
+            const SizedBox(height: 20),
+            if (trader) ...[
+              FilledButton.icon(
+                onPressed: _addPurchase,
+                icon: const Icon(Icons.add),
+                label: const Padding(
+                  padding: EdgeInsets.all(13),
+                  child: Text('Nayi paddy kharid'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text('Recent kharid',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (_loading)
+                const Center(child: CircularProgressIndicator())
+              else if (_entries.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(22),
+                    child: Text(
+                      'Abhi koi kharid record nahi hui. Pehli entry banayein.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                for (final entry in _entries.take(10))
+                  Card(
+                    child: ListTile(
+                      leading: const CircleAvatar(child: Icon(Icons.grass)),
+                      title: Text(entry.supplier),
+                      subtitle: Text(
+                        entry.variety + ' · ' +
+                        entry.quantity.toString() + ' ' + entry.unit +
+                        ' · Rs ' + entry.rate.toStringAsFixed(0) +
+                        ' per ' + entry.unit,
+                      ),
+                      isThreeLine: true,
+                      trailing: Text(
+                        'Rs ' + entry.total.toStringAsFixed(0),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
+            ] else
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Text(
+                    'Farmer diary: khet, fasal, aabpashi aur kharchay ka module aglay marhalay mein add hoga.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
-            ),
-            FilledButton.icon(
-              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Voice Munshi aglay development phase mein.'),
-                ),
-              ),
-              icon: const Icon(Icons.mic),
-              label: const Padding(
-                padding: EdgeInsets.all(14),
-                child: Text(
-                  'Munshi se baat karein',
-                  style: TextStyle(fontSize: 18),
-                ),
-              ),
+            const SizedBox(height: 16),
+            const Text(
+              'Device par offline save ho raha hai',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, fontSize: 12),
             ),
           ],
         ),
@@ -287,220 +280,255 @@ class MunshiHome extends StatelessWidget {
   }
 }
 
-class PurchaseEntryPage extends StatefulWidget {
-  const PurchaseEntryPage({super.key});
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+  final String label;
+  final String value;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon),
+          const SizedBox(height: 10),
+          Text(label, style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 5),
+          Text(value,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    ),
+  );
+}
 
+class PurchaseEntryPage extends StatefulWidget {
+  const PurchaseEntryPage({super.key, required this.workspaceId});
+  final String workspaceId;
   @override
   State<PurchaseEntryPage> createState() => _PurchaseEntryPageState();
 }
 
 class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
   final _formKey = GlobalKey<FormState>();
-  final _supplierController = TextEditingController();
-  final _varietyController = TextEditingController();
-  final _quantityController = TextEditingController();
-  final _rateController = TextEditingController();
+  final _supplier = TextEditingController();
+  final _variety = TextEditingController();
+  final _quantity = TextEditingController();
+  final _rate = TextEditingController();
   String _unit = 'Maund';
+  bool _saving = false;
+  String? _error;
 
-  double? get _total {
-    final quantity = double.tryParse(_quantityController.text.trim());
-    final rate = double.tryParse(_rateController.text.trim());
-    if (quantity == null || rate == null || quantity <= 0 || rate < 0) {
+  double? get _calculatedTotal {
+    final q = double.tryParse(_quantity.text.trim());
+    final r = double.tryParse(_rate.text.trim());
+    if (q == null || r == null || !q.isFinite || !r.isFinite || q <= 0 || r < 0) {
       return null;
     }
-    return quantity * rate;
+    return q * r;
   }
 
   @override
   void dispose() {
-    _supplierController.dispose();
-    _varietyController.dispose();
-    _quantityController.dispose();
-    _rateController.dispose();
+    _supplier.dispose();
+    _variety.dispose();
+    _quantity.dispose();
+    _rate.dispose();
     super.dispose();
   }
 
-  String? _requiredText(String? value) =>
+  String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'Yeh maloomat zaroori hai' : null;
 
-  String? _positiveNumber(String? value) {
-    final number = double.tryParse(value?.trim() ?? '');
-    if (number == null || !number.isFinite || number <= 0) {
-      return 'Sahi number likhein (zero se bara)';
-    }
-    return null;
+  String? _positive(String? value) {
+    final n = double.tryParse(value?.trim() ?? '');
+    return n == null || !n.isFinite || n <= 0
+        ? 'Zero se bara sahi number likhein'
+        : null;
   }
 
-  String? _nonNegativeNumber(String? value) {
-    final number = double.tryParse(value?.trim() ?? '');
-    if (number == null || !number.isFinite || number < 0) {
-      return 'Sahi rate likhein';
-    }
-    return null;
+  String? _nonNegative(String? value) {
+    final n = double.tryParse(value?.trim() ?? '');
+    return n == null || !n.isFinite || n < 0 ? 'Sahi rate likhein' : null;
   }
 
-  Future<void> _confirmEntry() async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final total = _total!;
-    final confirmed = await showDialog<bool>(
+    final quantity = double.parse(_quantity.text.trim());
+    final rate = double.parse(_rate.text.trim());
+    final total = quantity * rate;
+    final confirm = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (ctx) => AlertDialog(
         title: const Text('Kharid ki tasdeeq'),
         content: Text(
-          'Supplier: ${_supplierController.text.trim()}\n'
-          'Variety: ${_varietyController.text.trim()}\n'
-          'Wazan: ${_quantityController.text.trim()} $_unit\n'
-          'Rate: PKR ${_rateController.text.trim()} per $_unit\n'
-          'Kul raqam: PKR ${total.toStringAsFixed(2)}\n\n'
-          'Kya yeh tafseel bilkul durust hai?',
+          'Supplier: ' + _supplier.text.trim() + '\n' +
+          'Variety: ' + _variety.text.trim() + '\n' +
+          'Wazan: ' + quantity.toString() + ' ' + _unit + '\n' +
+          'Rate: Rs ' + rate.toStringAsFixed(2) + ' per ' + _unit + '\n' +
+          'Kul raqam: Rs ' + total.toStringAsFixed(2) +
+          '\n\nKya yeh tafseel durust hai?',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Wapas jao'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Haan, tasdeeq'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Save karein'),
           ),
         ],
       ),
     );
-    if (!mounted || confirmed != true) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Tafseel tasdeeq ho gayi. Demo mein record database mein save nahi hua.',
-        ),
-      ),
-    );
+    if (!mounted || confirm != true) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final id = DateTime.now().microsecondsSinceEpoch.toString() +
+          '-' + Random.secure().nextInt(1 << 32).toString();
+      await PaddyLocalStore.instance.addPurchase(
+        id: id,
+        workspaceId: widget.workspaceId,
+        supplier: _supplier.text,
+        variety: _variety.text,
+        quantity: quantity,
+        unit: _unit,
+        rate: rate,
+        total: total,
+        createdAt: DateTime.now(),
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Record save nahi hua: ' + e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nayi paddy kharid')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Text(
-              'Munshi ko kharid ki tafseel dein',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Nayi paddy kharid')),
+    body: Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text('Kharid ki tafseel',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 18),
+          TextFormField(
+            controller: _supplier,
+            decoration: const InputDecoration(
+              labelText: 'Supplier / Bechnay walay ka naam',
+              border: OutlineInputBorder(),
             ),
-            const SizedBox(height: 18),
-            TextFormField(
-              controller: _supplierController,
-              decoration: const InputDecoration(
-                labelText: 'Supplier / Bechnay walay ka naam',
-                border: OutlineInputBorder(),
-              ),
-              validator: _requiredText,
-              textCapitalization: TextCapitalization.words,
+            validator: _required,
+            textCapitalization: TextCapitalization.words,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _variety,
+            decoration: const InputDecoration(
+              labelText: 'Paddy variety / Qisam',
+              border: OutlineInputBorder(),
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _varietyController,
-              decoration: const InputDecoration(
-                labelText: 'Paddy variety / Qisam',
-                border: OutlineInputBorder(),
-              ),
-              validator: _requiredText,
+            validator: _required,
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: _unit,
+            decoration: const InputDecoration(
+              labelText: 'Wazan ki unit',
+              border: OutlineInputBorder(),
             ),
-            const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _unit,
-              decoration: const InputDecoration(
-                labelText: 'Wazan ki unit',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'Maund', child: Text('Maund')),
-                DropdownMenuItem(value: 'Kg', child: Text('Kilogram (Kg)')),
-                DropdownMenuItem(value: 'Bora', child: Text('Bora / Bag')),
-              ],
-              onChanged: (value) {
-                if (value != null) setState(() => _unit = value);
-              },
+            items: const [
+              DropdownMenuItem(value: 'Maund', child: Text('Maund')),
+              DropdownMenuItem(value: 'Kg', child: Text('Kilogram (Kg)')),
+              DropdownMenuItem(value: 'Bora', child: Text('Bora / Bag')),
+            ],
+            onChanged: (v) { if (v != null) setState(() => _unit = v); },
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _quantity,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Quantity (' + _unit + ')',
+              border: const OutlineInputBorder(),
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: const ValueKey('quantity'),
-              controller: _quantityController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Quantity ($_unit)',
-                border: const OutlineInputBorder(),
-              ),
-              validator: _positiveNumber,
-              onChanged: (_) => setState(() {}),
+            validator: _positive,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _rate,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Rate (Rs per ' + _unit + ')',
+              border: const OutlineInputBorder(),
             ),
-            const SizedBox(height: 14),
-            TextFormField(
-              key: const ValueKey('rate'),
-              controller: _rateController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Rate (PKR per $_unit)',
-                border: const OutlineInputBorder(),
-              ),
-              validator: _nonNegativeNumber,
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Kul raqam', style: TextStyle(fontSize: 16)),
-                    const SizedBox(height: 6),
-                    Text(
-                      _total == null
-                          ? 'Quantity aur rate likhein'
-                          : 'PKR ${_total!.toStringAsFixed(2)}',
-                      key: const ValueKey('purchase-total'),
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Hisab: quantity × rate. Unit conversion istemal nahi ho rahi.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54),
-                    ),
-                  ],
-                ),
+            validator: _nonNegative,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 18),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Kul raqam'),
+                  const SizedBox(height: 6),
+                  Text(
+                    _calculatedTotal == null
+                        ? 'Quantity aur rate likhein'
+                        : 'Rs ' + _calculatedTotal!.toStringAsFixed(2),
+                    key: const ValueKey('purchase-total'),
+                    style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 5),
+                  const Text(
+                    'Hisab: quantity × rate. Unit conversion aglay marhalay mein add hogi.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: _confirmEntry,
-              icon: const Icon(Icons.verified),
-              label: const Padding(
-                padding: EdgeInsets.all(14),
-                child: Text(
-                  'Tafseel check aur tasdeeq karein',
-                  style: TextStyle(fontSize: 17),
-                ),
-              ),
-            ),
+          ),
+          if (_error != null) ...[
             const SizedBox(height: 10),
-            const Text(
-              'Yeh abhi demo entry hai. Tasdeeq ke baad bhi database mein save nahi hoti.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, fontSize: 13),
-            ),
+            Text(_error!, style: const TextStyle(color: Colors.red)),
           ],
-        ),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.save),
+            label: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Text(_saving ? 'Save ho raha hai...' : 'Kharid save karein'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Entry pehle is device par save hogi. Internet ke baghair bhi record mehfooz rahega.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54, fontSize: 13),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
