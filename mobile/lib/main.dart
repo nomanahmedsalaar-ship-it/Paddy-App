@@ -100,11 +100,13 @@ class WorkspacePage extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MunshiHome(
-          workspace: type,
-          workspaceId: id,
-          workspaceName: name,
-        ),
+        builder: (_) => type == 'Farmer'
+            ? FarmerDashboardPage(workspaceId: id, workspaceName: name)
+            : MunshiHome(
+                workspace: type,
+                workspaceId: id,
+                workspaceName: name,
+              ),
       ),
     );
   }
@@ -131,6 +133,591 @@ class _WorkspaceCard extends StatelessWidget {
       subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
+    ),
+  );
+}
+
+String _newLocalId() =>
+    DateTime.now().microsecondsSinceEpoch.toString() +
+    '-' + Random.secure().nextInt(1 << 32).toString();
+
+class FarmerDashboardPage extends StatefulWidget {
+  const FarmerDashboardPage({
+    super.key,
+    required this.workspaceId,
+    this.workspaceName,
+  });
+  final String workspaceId;
+  final String? workspaceName;
+  @override
+  State<FarmerDashboardPage> createState() => _FarmerDashboardPageState();
+}
+
+class _FarmerDashboardPageState extends State<FarmerDashboardPage> {
+  List<FarmPlot> _plots = [];
+  List<CropSeason> _crops = [];
+  List<FarmExpense> _expenses = [];
+  double _expenseTotal = 0;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final store = PaddyLocalStore.instance;
+    final results = await Future.wait([
+      store.farmPlots(widget.workspaceId),
+      store.cropSeasons(widget.workspaceId),
+      store.farmExpenses(widget.workspaceId),
+      store.totalFarmExpenses(widget.workspaceId),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _plots = results[0] as List<FarmPlot>;
+      _crops = results[1] as List<CropSeason>;
+      _expenses = results[2] as List<FarmExpense>;
+      _expenseTotal = results[3] as double;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openEntry(Widget page) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+    if (saved == true) await _load();
+  }
+
+  Future<void> _updateCrop(CropSeason crop) async {
+    final status = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Fasal ki halat update karein'),
+              subtitle: Text(crop.crop + ' · ' + crop.plotName),
+            ),
+            ListTile(
+              leading: const Icon(Icons.grass),
+              title: const Text('Fasal abhi chal rahi hai'),
+              onTap: () => Navigator.pop(ctx, 'active'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.check_circle_outline),
+              title: const Text('Katai mukammal ho gayi'),
+              onTap: () => Navigator.pop(ctx, 'harvested'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (status == null) return;
+    await PaddyLocalStore.instance.updateCropStatus(
+      workspaceId: widget.workspaceId,
+      cropSeasonId: crop.id,
+      status: status,
+    );
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(widget.workspaceName ?? 'Farmer diary')),
+    body: RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'Mera khet — rozana hisaab',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          const Text('Zameen, fasal aur har kharchay ka record aik jagah.'),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _MetricCard(
+                  label: 'Mere khet',
+                  value: _loading ? '...' : _plots.length.toString(),
+                  icon: Icons.landscape_outlined,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _MetricCard(
+                  label: 'Fasalain',
+                  value: _loading ? '...' : _crops.where((c) => c.status != 'harvested').length.toString(),
+                  icon: Icons.grass,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _MetricCard(
+            label: 'Kul farming kharcha',
+            value: _loading ? '...' : 'Rs ' + _expenseTotal.toStringAsFixed(0),
+            icon: Icons.account_balance_wallet_outlined,
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => _openEntry(PlotEntryPage(workspaceId: widget.workspaceId)),
+            icon: const Icon(Icons.add_home_work_outlined),
+            label: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('Naya khet / zameen add karein'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _plots.isEmpty ? null : () => _openEntry(
+              CropEntryPage(workspaceId: widget.workspaceId),
+            ),
+            icon: const Icon(Icons.grass),
+            label: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('Nayi fasal / season shuru karein'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _plots.isEmpty ? null : () => _openEntry(
+              FarmExpenseEntryPage(workspaceId: widget.workspaceId),
+            ),
+            icon: const Icon(Icons.receipt_long),
+            label: const Text('Farming kharcha likhein'),
+          ),
+          const SizedBox(height: 20),
+          const Text('Meri zameen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          if (_loading)
+            const Center(child: CircularProgressIndicator())
+          else if (_plots.isEmpty)
+            const Card(child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text('Pehle apne khet ka naam aur area add karein.'),
+            ))
+          else
+            for (final plot in _plots)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.landscape)),
+                  title: Text(plot.name),
+                  subtitle: Text(
+                    plot.area.toString() + ' ' + plot.areaUnit +
+                    (plot.location.isEmpty ? '' : ' · ' + plot.location),
+                  ),
+                ),
+              ),
+          const SizedBox(height: 14),
+          const Text('Fasal aur season', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          if (!_loading && _crops.isEmpty)
+            const Card(child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text('Abhi koi fasal darj nahi. Apne khet par naya season shuru karein.'),
+            )),
+          for (final crop in _crops)
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.agriculture)),
+                title: Text(crop.crop + (crop.variety.isEmpty ? '' : ' · ' + crop.variety)),
+                subtitle: Text(
+                  crop.plotName + ' · ' + crop.season +
+                  ' · ' + crop.sowingDate.toLocal().toString().split(' ').first +
+                  ' · ' + (crop.status == 'harvested' ? 'Katai mukammal' : 'Fasal jari'),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (_) => _updateCrop(crop),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'update', child: Text('Status update')),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 14),
+          const Text('Recent kharchay', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          if (!_loading && _expenses.isEmpty)
+            const Card(child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text('Abhi farming expense record nahi hua.'),
+            )),
+          for (final expense in _expenses.take(8))
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.payments_outlined)),
+                title: Text(expense.category),
+                subtitle: Text(
+                  expense.description.isEmpty
+                      ? expense.expenseDate.toLocal().toString().split(' ').first
+                      : expense.description + ' · ' +
+                        expense.expenseDate.toLocal().toString().split(' ').first,
+                ),
+                trailing: Text(
+                  'Rs ' + expense.amount.toStringAsFixed(0),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class PlotEntryPage extends StatefulWidget {
+  const PlotEntryPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<PlotEntryPage> createState() => _PlotEntryPageState();
+}
+
+class _PlotEntryPageState extends State<PlotEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _area = TextEditingController();
+  final _location = TextEditingController();
+  String _unit = 'Acre';
+  bool _saving = false;
+  @override
+  void dispose() {
+    _name.dispose();
+    _area.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Naya khet add karein')),
+    body: Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextFormField(
+            controller: _name,
+            decoration: const InputDecoration(labelText: 'Khet ka naam / number', border: OutlineInputBorder()),
+            validator: (v) => v == null || v.trim().isEmpty ? 'Khet ka naam likhein' : null,
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _area,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Zameen ka area', border: OutlineInputBorder()),
+            validator: (v) {
+              final n = double.tryParse(v?.trim() ?? '');
+              return n == null || !n.isFinite || n <= 0 ? 'Sahi area likhein' : null;
+            },
+          ),
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: _unit,
+            decoration: const InputDecoration(labelText: 'Area unit', border: OutlineInputBorder()),
+            items: const [
+              DropdownMenuItem(value: 'Acre', child: Text('Acre')),
+              DropdownMenuItem(value: 'Hectare', child: Text('Hectare')),
+            ],
+            onChanged: (v) { if (v != null) setState(() => _unit = v); },
+          ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _location,
+            decoration: const InputDecoration(labelText: 'Gaon / ilaqa (optional)', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : () async {
+              if (!_formKey.currentState!.validate()) return;
+              setState(() => _saving = true);
+              try {
+                await PaddyLocalStore.instance.addFarmPlot(
+                  id: _newLocalId(),
+                  workspaceId: widget.workspaceId,
+                  name: _name.text,
+                  area: double.parse(_area.text.trim()),
+                  areaUnit: _unit,
+                  location: _location.text,
+                  createdAt: DateTime.now(),
+                );
+                if (mounted) Navigator.pop(context, true);
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+              } finally {
+                if (mounted) setState(() => _saving = false);
+              }
+            },
+            child: Text(_saving ? 'Save ho raha hai...' : 'Khet save karein'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CropEntryPage extends StatefulWidget {
+  const CropEntryPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<CropEntryPage> createState() => _CropEntryPageState();
+}
+
+class _CropEntryPageState extends State<CropEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _crop = TextEditingController();
+  final _variety = TextEditingController();
+  final _notes = TextEditingController();
+  late Future<List<FarmPlot>> _plots;
+  String? _plotId;
+  String _season = 'Kharif';
+  DateTime _sowingDate = DateTime.now();
+  bool _saving = false;
+  @override
+  void initState() {
+    super.initState();
+    _plots = PaddyLocalStore.instance.farmPlots(widget.workspaceId);
+  }
+  @override
+  void dispose() {
+    _crop.dispose();
+    _variety.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Nayi fasal / season')),
+    body: FutureBuilder<List<FarmPlot>>(
+      future: _plots,
+      builder: (context, snapshot) {
+        final plots = snapshot.data ?? const <FarmPlot>[];
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (plots.isEmpty) return const Center(child: Text('Pehle khet add karein.'));
+        _plotId ??= plots.first.id;
+        return Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _plotId,
+                decoration: const InputDecoration(labelText: 'Khet', border: OutlineInputBorder()),
+                items: [for (final plot in plots) DropdownMenuItem(value: plot.id, child: Text(plot.name))],
+                onChanged: (v) => setState(() => _plotId = v),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _crop,
+                decoration: const InputDecoration(labelText: 'Fasal ka naam (misal: Paddy)', border: OutlineInputBorder()),
+                validator: (v) => v == null || v.trim().isEmpty ? 'Fasal ka naam zaroori hai' : null,
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _variety,
+                decoration: const InputDecoration(labelText: 'Variety (optional)', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _season,
+                decoration: const InputDecoration(labelText: 'Season', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'Kharif', child: Text('Kharif')),
+                  DropdownMenuItem(value: 'Rabi', child: Text('Rabi')),
+                ],
+                onChanged: (v) { if (v != null) setState(() => _season = v); },
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final date = await showDatePicker(
+                    context: context,
+                    initialDate: _sowingDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (date != null) setState(() => _sowingDate = date);
+                },
+                icon: const Icon(Icons.calendar_month),
+                label: Text('Beejai ki tareekh: ' + _sowingDate.toLocal().toString().split(' ').first),
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _notes,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Notes (optional)', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _saving ? null : () async {
+                  if (!_formKey.currentState!.validate() || _plotId == null) return;
+                  setState(() => _saving = true);
+                  try {
+                    await PaddyLocalStore.instance.addCropSeason(
+                      id: _newLocalId(),
+                      workspaceId: widget.workspaceId,
+                      plotId: _plotId!,
+                      crop: _crop.text,
+                      variety: _variety.text,
+                      season: _season,
+                      sowingDate: _sowingDate,
+                      notes: _notes.text,
+                    );
+                    if (mounted) Navigator.pop(context, true);
+                  } catch (e) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
+                },
+                child: Text(_saving ? 'Save ho raha hai...' : 'Fasal save karein'),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
+
+class FarmExpenseEntryPage extends StatefulWidget {
+  const FarmExpenseEntryPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<FarmExpenseEntryPage> createState() => _FarmExpenseEntryPageState();
+}
+
+class _FarmExpenseEntryPageState extends State<FarmExpenseEntryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  final _description = TextEditingController();
+  late Future<List<FarmPlot>> _plots;
+  List<CropSeason> _crops = [];
+  String? _plotId;
+  String? _cropId;
+  String _category = 'Beej';
+  bool _saving = false;
+  @override
+  void initState() {
+    super.initState();
+    _plots = PaddyLocalStore.instance.farmPlots(widget.workspaceId);
+    _loadCrops();
+  }
+  Future<void> _loadCrops() async {
+    final crops = await PaddyLocalStore.instance.cropSeasons(widget.workspaceId);
+    if (mounted) setState(() => _crops = crops);
+  }
+  @override
+  void dispose() {
+    _amount.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Farming kharcha')),
+    body: FutureBuilder<List<FarmPlot>>(
+      future: _plots,
+      builder: (context, snapshot) {
+        final plots = snapshot.data ?? const <FarmPlot>[];
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (plots.isEmpty) return const Center(child: Text('Pehle khet add karein.'));
+        _plotId ??= plots.first.id;
+        final crops = _crops.where((crop) => crop.plotId == _plotId).toList();
+        if (_cropId != null && !crops.any((crop) => crop.id == _cropId)) _cropId = null;
+        return Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _plotId,
+                decoration: const InputDecoration(labelText: 'Khet', border: OutlineInputBorder()),
+                items: [for (final plot in plots) DropdownMenuItem(value: plot.id, child: Text(plot.name))],
+                onChanged: (v) => setState(() { _plotId = v; _cropId = null; }),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _cropId,
+                decoration: const InputDecoration(labelText: 'Fasal (optional)', border: OutlineInputBorder()),
+                items: [
+                  const DropdownMenuItem<String>(value: null, child: Text('Kisi khaas fasal se link nahi')),
+                  for (final crop in crops)
+                    DropdownMenuItem(value: crop.id, child: Text(crop.crop + ' · ' + crop.season)),
+                ],
+                onChanged: (v) => setState(() => _cropId = v),
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: const InputDecoration(labelText: 'Kharchay ki qisam', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'Beej', child: Text('Beej')),
+                  DropdownMenuItem(value: 'Khaad', child: Text('Khaad')),
+                  DropdownMenuItem(value: 'Spray / Dawa', child: Text('Spray / Dawa')),
+                  DropdownMenuItem(value: 'Pani / Diesel', child: Text('Pani / Diesel')),
+                  DropdownMenuItem(value: 'Mazdoori', child: Text('Mazdoori')),
+                  DropdownMenuItem(value: 'Tractor / Machinery', child: Text('Tractor / Machinery')),
+                  DropdownMenuItem(value: 'Transport', child: Text('Transport')),
+                  DropdownMenuItem(value: 'Other', child: Text('Other')),
+                ],
+                onChanged: (v) { if (v != null) setState(() => _category = v); },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Raqam (Rs)', border: OutlineInputBorder()),
+                validator: (v) {
+                  final n = double.tryParse(v?.trim() ?? '');
+                  return n == null || !n.isFinite || n <= 0 ? 'Sahi raqam likhein' : null;
+                },
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _description,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Tafseel (optional)', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: _saving ? null : () async {
+                  if (!_formKey.currentState!.validate() || _plotId == null) return;
+                  setState(() => _saving = true);
+                  try {
+                    await PaddyLocalStore.instance.addFarmExpense(
+                      id: _newLocalId(),
+                      workspaceId: widget.workspaceId,
+                      plotId: _plotId!,
+                      cropSeasonId: _cropId,
+                      category: _category,
+                      description: _description.text,
+                      amount: double.parse(_amount.text.trim()),
+                      expenseDate: DateTime.now(),
+                    );
+                    if (mounted) Navigator.pop(context, true);
+                  } catch (e) {
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
+                },
+                child: Text(_saving ? 'Save ho raha hai...' : 'Kharcha save karein'),
+              ),
+            ],
+          ),
+        );
+      },
     ),
   );
 }
