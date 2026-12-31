@@ -302,6 +302,18 @@ class PaddyLocalStore {
         'created_at': createdAt.toUtc().toIso8601String(),
         'sync_status': 'pending',
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+      final initialPayment = (paid * 100).round();
+      if (initialPayment > 0) {
+        await txn.insert('sale_payments', {
+          'id': id + '-initial-payment',
+          'workspace_id': workspaceId,
+          'sale_id': id,
+          'customer': customer.trim(),
+          'amount_paisa': initialPayment,
+          'created_at': createdAt.toUtc().toIso8601String(),
+          'sync_status': 'pending',
+        });
+      }
     });
   }
 
