@@ -270,7 +270,7 @@ class PaddyLocalStore {
 
   Future<void> _createPaymentTables(Database db) async {
     await db.execute('''
-      CREATE TABLE sale_payments (
+      CREATE TABLE IF NOT EXISTS sale_payments (
         id TEXT PRIMARY KEY,
         workspace_id TEXT NOT NULL,
         sale_id TEXT NOT NULL REFERENCES sales(id),
@@ -282,10 +282,10 @@ class PaddyLocalStore {
       )
     ''');
     await db.execute(
-      'CREATE INDEX sale_payments_sale ON sale_payments(workspace_id, sale_id, created_at)',
+      'CREATE INDEX IF NOT EXISTS sale_payments_sale ON sale_payments(workspace_id, sale_id, created_at)',
     );
     await db.execute('''
-      CREATE TABLE supplier_payments (
+      CREATE TABLE IF NOT EXISTS supplier_payments (
         id TEXT PRIMARY KEY,
         workspace_id TEXT NOT NULL,
         supplier TEXT NOT NULL,
@@ -296,7 +296,7 @@ class PaddyLocalStore {
       )
     ''');
     await db.execute(
-      'CREATE INDEX supplier_payments_name ON supplier_payments(workspace_id, supplier, created_at)',
+      'CREATE INDEX IF NOT EXISTS supplier_payments_name ON supplier_payments(workspace_id, supplier, created_at)',
     );
   }
 
