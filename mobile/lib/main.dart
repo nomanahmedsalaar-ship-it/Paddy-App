@@ -7,6 +7,7 @@ import 'farm_sales.dart';
 import 'farm_inventory.dart';
 import 'farm_tasks.dart';
 import 'farm_yield.dart';
+import 'voice_input.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1592,6 +1593,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
             decoration: const InputDecoration(
               labelText: 'Customer ka naam',
               border: OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _customer),
             ),
             validator: _required,
             textCapitalization: TextCapitalization.words,
@@ -1602,6 +1604,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
             decoration: const InputDecoration(
               labelText: 'Wohi variety naam jo kharid mein hai',
               border: OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _variety),
             ),
             validator: _required,
           ),
@@ -1626,6 +1629,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
             decoration: InputDecoration(
               labelText: 'Quantity (' + _unit + ')',
               border: const OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _quantity),
             ),
             validator: _positive,
             onChanged: (_) => setState(() {}),
@@ -1637,6 +1641,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
             decoration: InputDecoration(
               labelText: 'Rate (Rs per ' + _unit + ')',
               border: const OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _rate),
             ),
             validator: _nonNegative,
             onChanged: (_) => setState(() {}),
@@ -1648,6 +1653,7 @@ class _SaleEntryPageState extends State<SaleEntryPage> {
             decoration: const InputDecoration(
               labelText: 'Abhi kitni payment mili? (Rs)',
               border: OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _paid),
             ),
             validator: _paidValidator,
             onChanged: (_) => setState(() {}),
@@ -1911,6 +1917,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
             decoration: const InputDecoration(
               labelText: 'Supplier / Bechnay walay ka naam',
               border: OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _supplier),
             ),
             validator: _required,
             textCapitalization: TextCapitalization.words,
@@ -1921,6 +1928,7 @@ class _PurchaseEntryPageState extends State<PurchaseEntryPage> {
             decoration: const InputDecoration(
               labelText: 'Paddy variety / Qisam',
               border: OutlineInputBorder(),
+              suffixIcon: VoiceInputButton(controller: _variety),
             ),
             validator: _required,
           ),
