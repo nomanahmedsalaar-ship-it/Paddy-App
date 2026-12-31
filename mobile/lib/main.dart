@@ -399,6 +399,42 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
     _sales = PaddyLocalStore.instance.salesForWorkspace(widget.workspaceId);
   }
 
+  Future<void> _showPaymentHistory(BuildContext context, PaddySale sale) async {
+    final payments = await PaddyLocalStore.instance.paymentsForSale(
+      widget.workspaceId,
+      sale.id,
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(sale.customer + ' · Payment history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: payments.isEmpty
+              ? const Text('Abhi payment history nahi.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final payment in payments)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Rs ' + payment.amount.toStringAsFixed(2)),
+                        subtitle: Text(payment.createdAt.toLocal().toString()),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Band karein'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _receivePayment(BuildContext context, PaddySale sale) async {
     final controller = TextEditingController();
     final amount = await showDialog<double>(
@@ -534,6 +570,10 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
                                         'Rs ' + entry.balance.toStringAsFixed(2),
                                         style: const TextStyle(fontWeight: FontWeight.bold),
                                       ),
+                                      TextButton(
+                                        onPressed: () => _showPaymentHistory(context, entry),
+                                        child: const Text('History'),
+                                      ),
                                       if (entry.balance > 0)
                                         TextButton(
                                           onPressed: () => _receivePayment(context, entry),
@@ -574,6 +614,42 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
 
   void _refresh() {
     _accounts = PaddyLocalStore.instance.supplierAccounts(widget.workspaceId);
+  }
+
+  Future<void> _showSupplierHistory(SupplierAccount account) async {
+    final payments = await PaddyLocalStore.instance.supplierPaymentHistory(
+      widget.workspaceId,
+      account.supplier,
+    );
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(account.supplier + ' · Payment history'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: payments.isEmpty
+              ? const Text('Abhi supplier payment history nahi.')
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final payment in payments)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Rs ' + payment.amount.toStringAsFixed(2)),
+                        subtitle: Text(payment.createdAt.toLocal().toString()),
+                      ),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Band karein'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _paySupplier(SupplierAccount account) async {
@@ -662,15 +738,25 @@ class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
                     ' · Paid Rs ' + account.paid.toStringAsFixed(2),
                   ),
                   isThreeLine: true,
-                  trailing: account.balance > 0
-                      ? TextButton(
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => _showSupplierHistory(account),
+                        child: const Text('History'),
+                      ),
+                      if (account.balance > 0)
+                        TextButton(
                           onPressed: () => _paySupplier(account),
                           child: const Text('Payment'),
                         )
-                      : Text(
+                      else
+                        Text(
                           'Clear',
                           style: TextStyle(color: Colors.green.shade700),
                         ),
+                    ],
+                  ),
                 ),
               ),
           ],
