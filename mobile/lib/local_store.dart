@@ -212,7 +212,6 @@ class PaddyLocalStore {
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
         if (oldVersion < 3) await _createPaymentTables(db);
-        if (oldVersion < 5) await _createFarmActivityTable(db);
         if (oldVersion < 4) {
           await _createPaymentTables(db);
           await _createFarmTables(db);
@@ -225,6 +224,7 @@ class PaddyLocalStore {
               AND NOT EXISTS (SELECT 1 FROM sale_payments p WHERE p.sale_id = sales.id)
           ''');
         }
+        if (oldVersion < 5) await _createFarmActivityTable(db);
       },
     );
     return _database!;
