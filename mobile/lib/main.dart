@@ -280,6 +280,19 @@ class _MunshiHomeState extends State<MunshiHome> {
                 icon: const Icon(Icons.menu_book_outlined),
                 label: const Text('Customer khata dekhein'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SupplierLedgerPage(
+                      workspaceId: widget.workspaceId,
+                    ),
+                  ),
+                ),
+                icon: const Icon(Icons.account_balance_outlined),
+                label: const Text('Supplier khata dekhein'),
+              ),
               const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _addSale,
@@ -386,6 +399,66 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
     _sales = PaddyLocalStore.instance.salesForWorkspace(widget.workspaceId);
   }
 
+  Future<void> _receivePayment(BuildContext context, PaddySale sale) async {
+    final controller = TextEditingController();
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(sale.customer + ' se payment'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Wasool raqam (max Rs ' + sale.balance.toStringAsFixed(2) + ')',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value != null && value > 0 && value <= sale.balance) {
+                Navigator.pop(ctx, value);
+              }
+            },
+            child: const Text('Agay'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount == null || !mounted) return;
+    try {
+      await PaddyLocalStore.instance.receiveCustomerPayment(
+        id: DateTime.now().microsecondsSinceEpoch.toString() +
+            '-' + Random.secure().nextInt(1 << 32).toString(),
+        workspaceId: widget.workspaceId,
+        saleId: sale.id,
+        amount: amount,
+        createdAt: DateTime.now(),
+      );
+      if (mounted) {
+        setState(() {
+          _sales = PaddyLocalStore.instance.salesForWorkspace(widget.workspaceId);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Customer payment save ho gayi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Customer khata')),
@@ -453,9 +526,20 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
                                     'Bill Rs ' + entry.total.toStringAsFixed(2) +
                                     ' · Paid Rs ' + entry.paid.toStringAsFixed(2),
                                   ),
-                                  trailing: Text(
-                                    'Rs ' + entry.balance.toStringAsFixed(2),
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  trailing: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'Rs ' + entry.balance.toStringAsFixed(2),
+                                        style: const TextStyle(fontWeight: FontWeight.bold),
+                                      ),
+                                      if (entry.balance > 0)
+                                        TextButton(
+                                          onPressed: () => _receivePayment(context, entry),
+                                          child: const Text('Payment'),
+                                        ),
+                                    ],
                                   ),
                                 ),
                             ],
@@ -465,6 +549,129 @@ class _CustomerLedgerPageState extends State<CustomerLedgerPage> {
                     ),
                   );
                 },
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class SupplierLedgerPage extends StatefulWidget {
+  const SupplierLedgerPage({super.key, required this.workspaceId});
+  final String workspaceId;
+  @override
+  State<SupplierLedgerPage> createState() => _SupplierLedgerPageState();
+}
+
+class _SupplierLedgerPageState extends State<SupplierLedgerPage> {
+  late Future<List<SupplierAccount>> _accounts;
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  void _refresh() {
+    _accounts = PaddyLocalStore.instance.supplierAccounts(widget.workspaceId);
+  }
+
+  Future<void> _paySupplier(SupplierAccount account) async {
+    final controller = TextEditingController();
+    final amount = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(account.supplier + ' ko payment'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Payment (max Rs ' + account.balance.toStringAsFixed(2) + ')',
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value != null && value > 0 && value <= account.balance) {
+                Navigator.pop(ctx, value);
+              }
+            },
+            child: const Text('Agay'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (amount == null || !mounted) return;
+    try {
+      await PaddyLocalStore.instance.addSupplierPayment(
+        id: DateTime.now().microsecondsSinceEpoch.toString() +
+            '-' + Random.secure().nextInt(1 << 32).toString(),
+        workspaceId: widget.workspaceId,
+        supplier: account.supplier,
+        amount: amount,
+        createdAt: DateTime.now(),
+      );
+      if (!mounted) return;
+      setState(_refresh);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Supplier payment save ho gayi.')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString())),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Supplier khata')),
+    body: FutureBuilder<List<SupplierAccount>>(
+      future: _accounts,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('Supplier khata load nahi ho saka.'));
+        }
+        final accounts = snapshot.data ?? const <SupplierAccount>[];
+        if (accounts.isEmpty) {
+          return const Center(child: Text('Abhi supplier purchase record nahi.'));
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final account in accounts)
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.store)),
+                  title: Text(account.supplier),
+                  subtitle: Text(
+                    'Kharid Rs ' + account.purchases.toStringAsFixed(2) +
+                    ' · Paid Rs ' + account.paid.toStringAsFixed(2),
+                  ),
+                  isThreeLine: true,
+                  trailing: account.balance > 0
+                      ? TextButton(
+                          onPressed: () => _paySupplier(account),
+                          child: const Text('Payment'),
+                        )
+                      : Text(
+                          'Clear',
+                          style: TextStyle(color: Colors.green.shade700),
+                        ),
+                ),
               ),
           ],
         );
