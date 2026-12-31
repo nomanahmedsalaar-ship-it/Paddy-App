@@ -4,6 +4,10 @@ on:
   push:
     branches: ["feat/google-authenticated-sessions"]
 
+concurrency:
+  group: one-time-format-paddy-feature
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -31,7 +35,7 @@ jobs:
         run: dart format --write lib test
       - name: Remove one-time formatter and commit formatting
         run: |
-          git rm .github/workflows/format-branch-once.yml
+          git rm -f .github/workflows/format-branch-once.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -u
