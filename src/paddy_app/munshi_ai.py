@@ -45,13 +45,24 @@ def _provider_config() -> tuple[str, str, str, str]:
     return provider, api_key, model, base_url
 
 
-def _request_json(url: str, api_key: str, payload: dict) -> dict:
+def _request_json(
+    url: str, api_key: str, payload: dict, auth_header: str = "Authorization"
+) -> dict:
     request = Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
-            **({"Authorization": f"Bearer {api_key}"} if api_key else {}),
+            **(
+                {auth_header: f"Bearer {api_key}"}
+                if api_key and auth_header == "Authorization"
+                else {}
+            ),
+            **(
+                {auth_header: api_key}
+                if api_key and auth_header != "Authorization"
+                else {}
+            ),
         },
         method="POST",
     )
@@ -79,8 +90,8 @@ def _generate(provider: str, key: str, model: str, base: str, messages: list[dic
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1},
         }
         result = _request_json(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
-            "", payload,
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            key, payload, "x-goog-api-key",
         )
         try:
             return result["candidates"][0]["content"]["parts"][0]["text"]
