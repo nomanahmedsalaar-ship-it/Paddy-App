@@ -1,4 +1,6 @@
 import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -10,8 +12,9 @@ class LocalMunshiAi {
   LocalMunshiAi._();
 
   static final LocalMunshiAi instance = LocalMunshiAi._();
-  static const modelFileName = 'qwen3-0.6b-q4_k_m.gguf';
-  static const minimumModelBytes = 100 * 1024 * 1024;
+  static const modelFileName = 'Qwen3-0.6B-Q4_K_M.gguf';
+  static const modelSha256 = 'b0638f08417a2d3c8652760462eb5407c6e30173cf9608ad0820757a281eea0e';
+  static const minimumModelBytes = 300 * 1024 * 1024;
 
   LlamaEngine? _engine;
   Future<void>? _loading;
@@ -47,16 +50,29 @@ class LocalMunshiAi {
   Future<void> _loadEngine() async {
     final path = await modelPath;
     final file = File(path);
-    if (!await file.exists() || await file.length() < minimumModelBytes) {
+    if (!await _isValidModel(file)) {
       await _extractBundledModel(file);
     }
-    if (!await file.exists() || await file.length() < minimumModelBytes) {
+    if (!await _isValidModel(file)) {
       throw StateError('Bundled offline AI model missing ya incomplete hai.');
     }
 
     _engine = await LlamaEngine.load(
       LlamaModel(ModelSource.path(path)),
     );
+  }
+
+  Future<bool> _isValidModel(File file) async {
+    if (!await file.exists() || await file.length() < minimumModelBytes) {
+      return false;
+    }
+    final digest = AccumulatorSink<Digest>();
+    final input = sha256.startChunkedConversion(digest);
+    await for (final chunk in file.openRead()) {
+      input.add(chunk);
+    }
+    input.close();
+    return digest.events.single.toString() == modelSha256;
   }
 
   Future<void> _extractBundledModel(File destination) async {
@@ -72,11 +88,14 @@ class LocalMunshiAi {
     if (data.lengthInBytes < minimumModelBytes) {
       throw StateError('Bundled offline AI model file mukammal nahi.');
     }
-    await destination.parent.create(recursive: true);
     final bytes = data.buffer.asUint8List(
       data.offsetInBytes,
       data.lengthInBytes,
     );
+    if (sha256.convert(bytes).toString() != modelSha256) {
+      throw StateError('Bundled offline AI model ki verification fail ho gayi.');
+    }
+    await destination.parent.create(recursive: true);
     await destination.writeAsBytes(bytes, flush: true);
   }
 
