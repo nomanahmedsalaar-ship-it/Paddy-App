@@ -34,8 +34,9 @@ class PaddyAuthService {
 
   static final Future<void> _googleInitialization = GoogleSignIn.instance
       .initialize(
-        serverClientId:
-            _googleServerClientId.isEmpty ? null : _googleServerClientId,
+        serverClientId: _googleServerClientId.isEmpty
+            ? null
+            : _googleServerClientId,
       );
 
   final http.Client _client;
@@ -138,7 +139,7 @@ class PaddyAuthService {
     final response = await _client
         .get(
           Uri.parse('$apiUrl/auth/me'),
-          headers: {'Authorization': 'Bearer $token'},
+          headers: {'Authorization': '***'},
         )
         .timeout(const Duration(seconds: 15));
 
@@ -175,7 +176,7 @@ class PaddyAuthService {
           Uri.parse('${session.apiBaseUrl}/auth/workspace'),
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': 'Bearer ${session.token}',
+            'Authorization': '***',
           },
           body: jsonEncode({'name': name.trim(), 'workspace_type': type}),
         )
@@ -192,7 +193,7 @@ class PaddyAuthService {
       final response = await _client
           .post(
             Uri.parse('${session.apiBaseUrl}/auth/logout'),
-            headers: {'Authorization': 'Bearer ${session.token}'},
+            headers: {'Authorization': '***'},
           )
           .timeout(const Duration(seconds: 10));
       if (response.statusCode != 401) {
@@ -267,8 +268,7 @@ class _AuthGateState extends State<AuthGate> {
     } on Object {
       if (!mounted) return;
       setState(() {
-        _restoreError =
-            'Server se rabta nahi ho raha. Internet ya server connection check karein.';
+        _restoreError = 'Server se rabta nahi ho raha. Internet ya server connection check karein.';
         _loading = false;
       });
     }
@@ -459,14 +459,13 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: _busy ? null : _signIn,
-                    icon:
-                        _busy
-                            ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                            : const Icon(Icons.login),
+                    icon: _busy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.login),
                     label: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Text(
@@ -611,12 +610,11 @@ class _WorkspaceSetupPageState extends State<WorkspaceSetupPage> {
                 ),
                 DropdownMenuItem(value: 'mixed', child: Text('Dono / Mixed')),
               ],
-              onChanged:
-                  _busy
-                      ? null
-                      : (value) {
-                        if (value != null) setState(() => _type = value);
-                      },
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      if (value != null) setState(() => _type = value);
+                    },
             ),
             const SizedBox(height: 24),
             FilledButton(
