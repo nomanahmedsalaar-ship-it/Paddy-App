@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field
 from paddy_app import __version__
 from paddy_app.auth import InvalidGoogleToken, verify_google_id_token
 from paddy_app.database import check_database, connect_database
-from paddy_app.munshi_ai import DraftAIUnavailable, converse as ai_converse
+from paddy_app.munshi_ai import DraftAIUnavailable
+from paddy_app.munshi_ai import converse as ai_converse
 
 SESSION_LIFETIME = timedelta(days=30)
 
