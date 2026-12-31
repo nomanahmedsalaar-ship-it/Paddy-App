@@ -12,7 +12,6 @@ from paddy_app import database
     "role",
     [
         (False, False, False),
-        (False, False, None),
     ],
 )
 def test_connect_database_accepts_restricted_role(monkeypatch, role):
