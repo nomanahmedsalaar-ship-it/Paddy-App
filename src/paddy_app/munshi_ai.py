@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import json
 import os
-from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+import urllib.error
+import urllib.request
 
 
 SYSTEM_PROMPT = """You are Paddy App's Digital Munshi for paddy traders.
@@ -48,7 +48,7 @@ def _provider_config() -> tuple[str, str, str, str]:
 def _request_json(
     url: str, api_key: str, payload: dict, auth_header: str = "Authorization"
 ) -> dict:
-    request = Request(
+    request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={
@@ -67,9 +67,9 @@ def _request_json(
         method="POST",
     )
     try:
-        with urlopen(request, timeout=25) as response:
+        with urllib.request.urlopen(request, timeout=25) as response:
             result = json.loads(response.read(512_000).decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, ValueError, OSError) as exc:
+    except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
         raise DraftAIUnavailable("AI provider request failed") from exc
     if not isinstance(result, dict):
         raise DraftAIUnavailable("AI provider returned an invalid response")
