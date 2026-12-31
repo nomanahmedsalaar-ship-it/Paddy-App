@@ -77,7 +77,7 @@ class LocalMunshiAi {
       ],
       params: const GenerationParams(
         maxTokens: 256,
-        temperature: 0.1,
+        temp: 0.1,
       ),
     ).text();
 
