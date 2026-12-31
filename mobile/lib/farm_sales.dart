@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'local_store.dart';
 import 'farm_receivables.dart';
+import 'farm_report_details.dart';
 
 class FarmSalesPage extends StatefulWidget {
   const FarmSalesPage({super.key, required this.workspaceId});
@@ -86,6 +87,17 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
                   },
                   icon: const Icon(Icons.account_balance_wallet_outlined),
                   label: const Text('Buyer baqaya aur wasooli manage karein'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.push<void>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => FarmDetailedReportPage(workspaceId: widget.workspaceId),
+                    ),
+                  ),
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: const Text('Tafseeli report aur Excel CSV'),
                 ),
                 const SizedBox(height: 16),
                 const Text('Season-wise hisaab',
