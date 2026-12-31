@@ -201,13 +201,14 @@ class PaddyLocalStore {
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await _createPurchases(db);
         await _createSales(db);
         await _createPaymentTables(db);
         await _createFarmTables(db);
         await _createFarmActivityTable(db);
+        await _createFarmSaleTable(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) await _createSales(db);
@@ -225,6 +226,7 @@ class PaddyLocalStore {
           ''');
         }
         if (oldVersion < 5) await _createFarmActivityTable(db);
+        if (oldVersion < 6) await _createFarmSaleTable(db);
       },
     );
     return _database!;
@@ -325,6 +327,28 @@ class PaddyLocalStore {
     );
   }
 
+  Future<void> _createFarmSaleTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE farm_crop_sales (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        crop_season_id TEXT NOT NULL REFERENCES crop_seasons(id),
+        buyer TEXT NOT NULL,
+        quantity REAL NOT NULL CHECK (quantity > 0),
+        unit TEXT NOT NULL CHECK (unit IN ('Maund', 'Kg', 'Bora')),
+        rate_paisa INTEGER NOT NULL CHECK (rate_paisa >= 0),
+        total_paisa INTEGER NOT NULL CHECK (total_paisa >= 0),
+        paid_paisa INTEGER NOT NULL CHECK (paid_paisa >= 0 AND paid_paisa <= total_paisa),
+        sold_at TEXT NOT NULL,
+        sync_status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (sync_status IN ('pending', 'synced', 'failed'))
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX farm_crop_sales_workspace_date ON farm_crop_sales(workspace_id, sold_at DESC)',
+    );
+  }
+
   Future<void> _createFarmTables(Database db) async {
     await db.execute('''
       CREATE TABLE farm_plots (
@@ -373,6 +397,84 @@ class PaddyLocalStore {
     await db.execute(
       'CREATE INDEX farm_expenses_workspace ON farm_expenses(workspace_id, expense_date DESC)',
     );
+  }
+
+  Future<void> addFarmCropSale({
+    required String id,
+    required String workspaceId,
+    required String cropSeasonId,
+    required String buyer,
+    required double quantity,
+    required String unit,
+    required double rate,
+    required double paid,
+    required DateTime soldAt,
+  }) async {
+    if (buyer.trim().isEmpty) throw ArgumentError('Buyer ka naam zaroori hai.');
+    if (!quantity.isFinite || quantity <= 0 || !rate.isFinite || rate < 0 ||
+        !paid.isFinite || paid < 0) {
+      throw ArgumentError('Quantity, rate ya payment durust nahi.');
+    }
+    final totalPaisa = (quantity * rate * 100).round();
+    final paidPaisa = (paid * 100).round();
+    if (paidPaisa > totalPaisa) {
+      throw ArgumentError('Wasooli sale ki raqam se zyada nahi ho sakti.');
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      final crops = await txn.query(
+        'crop_seasons',
+        columns: ['id'],
+        where: 'id = ? AND workspace_id = ?',
+        whereArgs: [cropSeasonId, workspaceId],
+        limit: 1,
+      );
+      if (crops.isEmpty) throw StateError('Is workspace ki fasal nahi mili.');
+      await txn.insert('farm_crop_sales', {
+        'id': id,
+        'workspace_id': workspaceId,
+        'crop_season_id': cropSeasonId,
+        'buyer': buyer.trim(),
+        'quantity': quantity,
+        'unit': unit,
+        'rate_paisa': (rate * 100).round(),
+        'total_paisa': totalPaisa,
+        'paid_paisa': paidPaisa,
+        'sold_at': soldAt.toUtc().toIso8601String(),
+        'sync_status': 'pending',
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+    });
+  }
+
+  Future<List<Map<String, Object?>>> farmCropSales(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery(
+      'SELECT s.*, c.crop, c.plot_name, c.season FROM farm_crop_sales s '
+      'JOIN crop_seasons c ON c.id = s.crop_season_id '
+      'WHERE s.workspace_id = ? ORDER BY s.sold_at DESC',
+      [workspaceId],
+    );
+  }
+
+  Future<List<Map<String, Object?>>> farmSeasonProfit(String workspaceId) async {
+    final db = await database;
+    return db.rawQuery('''
+      SELECT c.id AS crop_id, c.crop, c.plot_name, c.season, c.sowing_date,
+        COALESCE((SELECT SUM(s.total_paisa) FROM farm_crop_sales s
+          WHERE s.workspace_id = c.workspace_id AND s.crop_season_id = c.id), 0)
+          AS sales_paisa,
+        COALESCE((SELECT SUM(e.amount_paisa) FROM farm_expenses e
+          WHERE e.workspace_id = c.workspace_id AND e.crop_season_id = c.id), 0)
+          + COALESCE((SELECT SUM(a.cost_paisa) FROM farm_activities a
+          WHERE a.workspace_id = c.workspace_id AND a.crop_season_id = c.id), 0)
+          AS expense_paisa,
+        COALESCE((SELECT SUM(s.total_paisa - s.paid_paisa) FROM farm_crop_sales s
+          WHERE s.workspace_id = c.workspace_id AND s.crop_season_id = c.id), 0)
+          AS receivable_paisa
+      FROM crop_seasons c
+      WHERE c.workspace_id = ?
+      ORDER BY c.sowing_date DESC
+    ''', [workspaceId]);
   }
 
   Future<void> addFarmActivity({
