@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'local_store.dart';
+import 'farm_receivables.dart';
 
 class FarmSalesPage extends StatefulWidget {
   const FarmSalesPage({super.key, required this.workspaceId});
@@ -73,6 +74,20 @@ class _FarmSalesPageState extends State<FarmSalesPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
               children: [
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => FarmReceivablesPage(workspaceId: widget.workspaceId),
+                      ),
+                    );
+                    await _load();
+                  },
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: const Text('Buyer baqaya aur wasooli manage karein'),
+                ),
+                const SizedBox(height: 16),
                 const Text('Season-wise hisaab',
                   style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
