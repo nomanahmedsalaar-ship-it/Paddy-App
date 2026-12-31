@@ -65,13 +65,13 @@ Requires the current bearer session and revokes that session. Other device sessi
 3. Repeat sign-in reuses the same local user and updates verified email/last-login metadata.
 4. Workspace data is returned only for active memberships read from the database.
 5. Workspace creation is limited to an authenticated user who has not completed initial workspace setup.
-6. Database access must use a restricted runtime role, not a table owner, superuser, or BYPASSRLS role. The backend connection helper rejects privileged/table-owner roles.
+6. Database access must use a restricted runtime role, not a table owner, superuser, or BYPASSRLS role. The current backend connection helper does not yet enforce runtime-role identity or privilege restrictions. This must be added and verified before production.
 
 ## Current limitations — release blockers
 
 - No refresh-token/session-rotation endpoint. Sessions currently last 30 days and can be revoked only by logout or database-side administrative action.
 - No distributed login rate limiting or abuse throttling is implemented yet.
-- Production database role provisioning and explicit least-privilege function/table grants still need deployment verification. The application role must never use the Supabase admin/postgres credential.
+- Production database role provisioning and explicit least-privilege function/table grants are not yet implemented or deployment-verified. The current connection helper does not reject superuser, BYPASSRLS, or table-owner roles. The application role must never use the Supabase admin/postgres credential.
 - Cross-user/workspace isolation needs continued adversarial and end-to-end coverage against the actual deployed role.
 - Android Google Sign-In client configuration (including the correct web client ID and signing fingerprints) must be verified in a real release build.
 - Mobile sign-in and workspace setup are wired to these endpoints, but the complete farmer/trader workflows and offline synchronization are not complete.
