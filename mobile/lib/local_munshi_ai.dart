@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -47,16 +48,36 @@ class LocalMunshiAi {
     final path = await modelPath;
     final file = File(path);
     if (!await file.exists() || await file.length() < minimumModelBytes) {
-      throw StateError(
-        'Offline AI model app ke saath abhi install nahi hua. '
-        'Internet ya cloud AI ke baghair Munshi AI tab chalega jab model '
-        'installer mein bundle ho.',
-      );
+      await _extractBundledModel(file);
+    }
+    if (!await file.exists() || await file.length() < minimumModelBytes) {
+      throw StateError('Bundled offline AI model missing ya incomplete hai.');
     }
 
     _engine = await LlamaEngine.load(
       LlamaModel(ModelSource.path(path)),
     );
+  }
+
+  Future<void> _extractBundledModel(File destination) async {
+    ByteData data;
+    try {
+      data = await rootBundle.load('assets/models/$modelFileName');
+    } on FlutterError {
+      throw StateError(
+        'Offline AI model app package mein shamil nahi. '
+        'Internet ke baghair AI chalane ke liye model installer mein bundle hona zaroori hai.',
+      );
+    }
+    if (data.lengthInBytes < minimumModelBytes) {
+      throw StateError('Bundled offline AI model file mukammal nahi.');
+    }
+    await destination.parent.create(recursive: true);
+    final bytes = data.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    await destination.writeAsBytes(bytes, flush: true);
   }
 
   Future<Map<String, dynamic>> createEntryDraft({
