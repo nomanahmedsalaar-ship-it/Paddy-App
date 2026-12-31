@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth_flow.dart';
 import 'local_store.dart';
 import 'farm_activity.dart';
+import 'farm_sales.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -302,6 +303,14 @@ class _FarmerDashboardPageState extends State<FarmerDashboardPage> {
             ),
             icon: const Icon(Icons.water_drop_outlined),
             label: const Text('Aabpashi, khaad/spray aur katai record karein'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _crops.isEmpty ? null : () => _openEntry(
+              FarmSalesPage(workspaceId: widget.workspaceId),
+            ),
+            icon: const Icon(Icons.point_of_sale),
+            label: const Text('Fasal ki sale aur season munafa dekhein'),
           ),
           const SizedBox(height: 20),
           const Text('Meri zameen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
