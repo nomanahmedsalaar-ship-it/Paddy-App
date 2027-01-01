@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:paddy_app/auth_flow.dart';
 import 'package:paddy_app/main.dart';
 
 void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
   test('rejects insecure non-local server URLs', () async {
     final auth = PaddyAuthService();
     addTearDown(auth.dispose);
