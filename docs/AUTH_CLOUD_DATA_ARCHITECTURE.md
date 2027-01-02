@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document defines the proposed architecture for Gmail/Google sign-in, user-owned cloud records, business/farm sharing, backup, and offline synchronization. It is a design specification, **not a claim that these features are already implemented**.
+This document defines the architecture for Google sign-in, user-owned cloud records, business/farm sharing, backup, and offline synchronization. The Google verification, revocable session, initial workspace-creation database functions, and HTTP endpoints are now implemented on the authentication feature branch. Cross-device backup, refresh-token rotation, complete workspace authorization, and offline sync remain incomplete.
 
 ## 1. Core decision: Google verifies identity; Paddy App stores the data
 
@@ -106,7 +106,7 @@ If a user's email address changes, the stable Google subject preserves identity.
 
 - HTTPS for all network traffic.
 - Backend-only Google token validation; never trust a client-supplied email without validating the token.
-- Secure, revocable application sessions; short-lived access tokens and safe refresh handling.
+- Secure, revocable opaque application sessions with bounded expiry. If refresh tokens are introduced later, rotate them and detect reuse.
 - Passwords are not part of Google sign-in and Paddy App must never ask for a Google password.
 - Encrypt sensitive data at rest; keep secrets in a server-side secret manager/environment, never in the mobile/web bundle or repository.
 - Apply rate limits to authentication, invitations, exports, and sync endpoints.
@@ -145,3 +145,38 @@ If a user's email address changes, the stable Google subject preserves identity.
 7. Run isolation, security, recovery, and low-connectivity acceptance tests before public release.
 
 **Release rule:** Gmail sign-in is not complete merely because a Google button appears. It is complete only when backend identity validation, workspace authorization, persistent cloud storage, cross-device retrieval, and isolation tests all pass.
+
+
+## 11. Implemented authentication boundary (feature branch)
+
+The current implementation adds:
+
+- `POST /auth/google`: verifies a Google ID token on the backend, provisions or finds the local account by the stable Google `sub`, and issues a cryptographically random opaque bearer session.
+- `GET /auth/me`: resolves the account and returns only its active workspace memberships from the bearer session.
+- `POST /auth/workspace`: creates the first farmer, trader, or mixed workspace for the authenticated account and assigns its owner membership.
+- `POST /auth/logout`: revokes the current session only.
+- `auth_sessions`: stores SHA-256 token digests, a 30-day expiry, last-use and revocation timestamps; raw bearer tokens are never persisted.
+- Restricted `SECURITY DEFINER` functions in `app_private` perform the narrowly scoped identity/session/workspace operations needed before a user RLS context exists. They do not accept a client-supplied user ID.
+
+### Database deployment requirements
+
+- Apply migrations using a trusted migration owner that can bypass forced row-level security. Do not run schema migrations using the normal application credential.
+- The API runtime credential must be private to the backend process. Never embed it in Android, browser, or desktop client code.
+- Grant the runtime role `USAGE` on schema `app_private` and `EXECUTE` only on the four `app_private.auth_*` functions. Do not grant runtime clients direct access to `auth_sessions`.
+- Keep the runtime role non-owner and without `BYPASSRLS`; business-data access must use the verified user/workspace context and row-level policies.
+- Do not grant these functions to `PUBLIC`. Provision grants explicitly for the deployed backend role.
+- Authentication endpoints must be served over HTTPS and protected by edge/application rate limits before public deployment.
+
+Example deployment grants (replace `paddy_api` with the private backend database role):
+
+```sql
+GRANT USAGE ON SCHEMA app_private TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_login_google(TEXT, TEXT, TEXT, TIMESTAMPTZ) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_session_user(TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_logout(TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_api;
+GRANT EXECUTE ON FUNCTION app_private.auth_list_workspaces(TEXT) TO paddy_api;
+REVOKE ALL ON TABLE public.auth_sessions FROM paddy_api;
+```
+
+The Flutter app now includes the Google sign-in screen, secure on-device session storage, session restoration, logout, first-workspace setup, and server-scoped workspace listing. This is still not release-ready: Google OAuth project credentials and Android signing configuration must be supplied, invitation acceptance and session renewal are not implemented, and full role-aware business API authorization still needs implementation and security testing.

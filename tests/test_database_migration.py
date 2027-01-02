@@ -56,6 +56,15 @@ def test_initial_migration_and_workspace_isolation() -> None:
     journal_reversal_migration = (
         MIGRATION.parent / "0010_journal_reversal_validation.sql"
     ).read_text(encoding="utf-8")
+    auth_sessions_migration = (
+        MIGRATION.parent / "0011_auth_sessions.sql"
+    ).read_text(encoding="utf-8")
+    google_auth_migration = (
+        MIGRATION.parent / "0012_google_auth_functions.sql"
+    ).read_text(encoding="utf-8")
+    workspace_list_migration = (
+        MIGRATION.parent / "0013_auth_list_workspaces.sql"
+    ).read_text(encoding="utf-8")
 
     with psycopg.connect(database_url, autocommit=True) as conn:
         conn.execute(migration_sql, prepare=False)
@@ -66,6 +75,9 @@ def test_initial_migration_and_workspace_isolation() -> None:
         conn.execute(function_search_path_migration, prepare=False)
         conn.execute(financial_immutability_migration, prepare=False)
         conn.execute(payment_allocation_concurrency_migration, prepare=False)
+        conn.execute(auth_sessions_migration, prepare=False)
+        conn.execute(google_auth_migration, prepare=False)
+        conn.execute(workspace_list_migration, prepare=False)
         conn.execute("CREATE ROLE paddy_app_test NOLOGIN")
         # Supabase does not let the postgres login SET ROLE to a role
         # unless it has explicit membership, even when it created the role.
@@ -77,10 +89,147 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "GRANT SELECT, INSERT, UPDATE, DELETE "
             "ON ALL TABLES IN SCHEMA public TO paddy_app_test"
         )
+        conn.execute("REVOKE ALL ON auth_sessions FROM paddy_app_test")
         conn.execute(
             "GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app_private "
             "TO paddy_app_test"
         )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_login_google(TEXT, TEXT, TEXT, TIMESTAMPTZ) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_session_user(TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_logout(TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_create_workspace(TEXT, TEXT, TEXT) TO paddy_app_test"
+        )
+        conn.execute(
+            "GRANT EXECUTE ON FUNCTION app_private.auth_list_workspaces(TEXT) TO paddy_app_test"
+        )
+
+        assert conn.execute(
+            "SELECT has_table_privilege('paddy_app_test', 'public.auth_sessions', 'SELECT')"
+        ).fetchone() == (False,)
+
+        # Google identity provisioning is keyed by stable provider subject,
+        # never by email. A second login reuses the same local user.
+        google_hash_1, google_hash_2 = "b" * 64, "c" * 64
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            first_login = conn.execute(
+                """
+                SELECT user_id, email, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("google-subject-A", "owner@example.com", google_hash_1),
+            ).fetchone()
+            assert first_login[1:] == ("owner@example.com", True, True)
+            second_login = conn.execute(
+                """
+                SELECT user_id, email, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("google-subject-A", "changed@example.com", google_hash_2),
+            ).fetchone()
+            assert second_login == (
+                first_login[0], "changed@example.com", False, True
+            )
+            same_email_new_google_account = conn.execute(
+                """
+                SELECT user_id, is_new, needs_workspace_setup
+                FROM app_private.auth_login_google(
+                    %s, %s, %s, now() + interval '30 days'
+                )
+                """,
+                ("different-google-subject", "changed@example.com", "d" * 64),
+            ).fetchone()
+            assert same_email_new_google_account[0] != first_login[0]
+            assert same_email_new_google_account[1:] == (True, True)
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true)",
+                (str(first_login[0]),),
+            )
+            assert conn.execute(
+                "SELECT count(*) FROM users WHERE id = %s",
+                (first_login[0],),
+            ).fetchone() == (1,)
+            assert conn.execute(
+                "SELECT user_id FROM app_private.auth_session_user(%s)",
+                (google_hash_2,),
+            ).fetchone() == (first_login[0],)
+            assert conn.execute(
+                "SELECT app_private.auth_session_user(%s)",
+                (google_hash_1,),
+            ).fetchone()[0] is not None
+            workspace_id = conn.execute(
+                """
+                SELECT app_private.auth_create_workspace(%s, %s, %s)
+                """,
+                (google_hash_1, "My Farm", "farmer"),
+            ).fetchone()[0]
+            conn.execute(
+                "SELECT set_config('app.current_workspace_id', %s, true)",
+                (str(workspace_id),),
+            )
+            assert conn.execute(
+                "SELECT owner_user_id, workspace_type FROM workspaces WHERE id = %s",
+                (workspace_id,),
+            ).fetchone() == (first_login[0], "farmer")
+            assert conn.execute(
+                """
+                SELECT workspace_id, name, workspace_type, role
+                FROM app_private.auth_list_workspaces(%s)
+                """,
+                (google_hash_1,),
+            ).fetchall() == [
+                (workspace_id, "My Farm", "farmer", "owner")
+            ]
+            with (
+                pytest.raises(psycopg.errors.UniqueViolation),
+                conn.transaction(),
+            ):
+                conn.execute(
+                    "SELECT app_private.auth_create_workspace(%s, %s, %s)",
+                    (google_hash_1, "Second Farm", "farmer"),
+                )
+            workspace_b = conn.execute(
+                "SELECT app_private.auth_create_workspace(%s, %s, %s)",
+                ("d" * 64, "Other Farm", "farmer"),
+            ).fetchone()[0]
+            assert conn.execute(
+                "SELECT workspace_id FROM app_private.auth_list_workspaces(%s)",
+                (google_hash_1,),
+            ).fetchall() == [(workspace_id,)]
+            assert conn.execute(
+                "SELECT workspace_id FROM app_private.auth_list_workspaces(%s)",
+                ("d" * 64,),
+            ).fetchall() == [(workspace_b,)]
+            assert conn.execute(
+                "SELECT app_private.auth_logout(%s)", (google_hash_1,)
+            ).fetchone() == (True,)
+            assert conn.execute(
+                "SELECT app_private.auth_session_user(%s)",
+                (google_hash_1,),
+            ).fetchone() is None
+
+        # A disabled account cannot continue using an otherwise live session.
+        conn.execute(
+            "UPDATE users SET status = 'disabled' WHERE id = %s",
+            (first_login[0],),
+        )
+        with conn.transaction():
+            conn.execute("SET LOCAL ROLE paddy_app_test")
+            assert conn.execute(
+                "SELECT user_id FROM app_private.auth_session_user(%s)",
+                (google_hash_2,),
+            ).fetchone() is None
 
         user_a, user_b = uuid4(), uuid4()
         workspace_a, workspace_b = uuid4(), uuid4()
@@ -90,6 +239,28 @@ def test_initial_migration_and_workspace_isolation() -> None:
             "INSERT INTO users (id, display_name) VALUES (%s, %s), (%s, %s)",
             (user_a, "User A", user_b, "User B"),
         )
+
+        # Sessions store only a one-way digest and support explicit revocation.
+        session_id, token_digest = uuid4(), "a" * 64
+        conn.execute(
+            """
+            INSERT INTO auth_sessions (id, user_id, token_hash, expires_at)
+            VALUES (%s, %s, %s, now() + interval '1 day')
+            """,
+            (session_id, user_a, token_digest),
+        )
+        assert conn.execute(
+            "SELECT user_id, token_hash, revoked_at FROM auth_sessions WHERE id = %s",
+            (session_id,),
+        ).fetchone() == (user_a, token_digest, None)
+        conn.execute(
+            "UPDATE auth_sessions SET revoked_at = now() WHERE id = %s",
+            (session_id,),
+        )
+        assert conn.execute(
+            "SELECT revoked_at IS NOT NULL FROM auth_sessions WHERE id = %s",
+            (session_id,),
+        ).fetchone() == (True,)
         conn.execute(
             """
             INSERT INTO workspaces (id, name, workspace_type, owner_user_id)
@@ -154,6 +325,7 @@ def test_initial_migration_and_workspace_isolation() -> None:
         # Apply the expand migration only after legacy data exists.
         conn.execute(financial_correction_migration, prepare=False)
         conn.execute(journal_reversal_migration, prepare=False)
+        # Session migration already ran before the application role was created.
         conn.execute(
             "GRANT SELECT, INSERT ON payment_allocation_events TO paddy_app_test"
         )

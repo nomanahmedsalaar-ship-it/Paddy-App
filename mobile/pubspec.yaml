@@ -3,15 +3,32 @@ description: Paddy App — Digital Munshi for traders and farmers.
 publish_to: 'none'
 version: 0.1.0+1
 environment:
-  sdk: '>=3.4.0 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_secure_storage: ^10.3.4
+  crypto: ^3.0.7
+  google_sign_in: ^7.2.0
+  http: ^1.6.0
+  llamadart: ^0.38.0
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  sqflite: ^2.4.2
+  speech_to_text: ^7.0.0
 dev_dependencies:
+  sqflite_common_ffi: ^2.3.6
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/models/
+
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
