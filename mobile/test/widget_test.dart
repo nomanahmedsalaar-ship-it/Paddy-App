@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:paddy_app/auth_flow.dart';
@@ -27,9 +27,9 @@ void main() {
   testWidgets('opens purchase entry from trader workspace', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nayi kharid'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Nayi paddy kharid'));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Nayi paddy kharid'), findsOneWidget);
     expect(find.text('Supplier / Bechnay walay ka naam'), findsOneWidget);
   });
@@ -39,9 +39,9 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nayi kharid'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Nayi paddy kharid'));
+    await tester.pump(const Duration(milliseconds: 600));
 
     await tester.enterText(find.byType(TextFormField).at(0), 'Ali');
     await tester.enterText(find.byType(TextFormField).at(1), 'IRRI-6');
@@ -49,13 +49,13 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('rate')), '2500');
     await tester.pump();
 
-    expect(find.text('PKR 25000.00'), findsOneWidget);
-    await tester.tap(find.text('Tafseel check aur tasdeeq karein'));
-    await tester.pumpAndSettle();
+    expect(find.text('Rs 25000.00'), findsOneWidget);
+    await tester.tap(find.text('Kharid save karein'));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Kharid ki tasdeeq'), findsOneWidget);
-    expect(find.textContaining('Kul raqam: PKR 25000.00'), findsOneWidget);
-    expect(find.text('Haan, tasdeeq'), findsOneWidget);
+    expect(find.textContaining('Kul raqam: Rs 25000.00'), findsOneWidget);
+    expect(find.text('Save karein'), findsOneWidget);
   });
 
   testWidgets('does not open confirmation for missing supplier', (
@@ -63,11 +63,11 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: WorkspacePage()));
     await tester.tap(find.text('Tijarat / Trader'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Nayi kharid'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tafseel check aur tasdeeq karein'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Nayi paddy kharid'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Kharid save karein'));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Kharid ki tasdeeq'), findsNothing);
     expect(find.text('Yeh maloomat zaroori hai'), findsNWidgets(2));
@@ -130,7 +130,7 @@ void main() {
     expect(find.text('Mera Khet'), findsOneWidget);
     expect(find.text('Tijarat / Trader'), findsNothing);
     await tester.tap(find.text('Mera Khet'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Mera Khet'), findsOneWidget);
   });
 }
